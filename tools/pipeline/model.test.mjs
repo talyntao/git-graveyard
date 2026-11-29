@@ -5,7 +5,7 @@
 
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { buildTombstones, buildPaths } from './model.mjs';
+import { buildTombstones, buildPaths, buildGhosts } from './model.mjs';
 
 // ============================================================================
 // buildTombstones() tests
@@ -315,4 +315,322 @@ test('buildPaths - lane field NOT included (layout fills it later)', () => {
   // Ensure lane is not in the output (to be filled by layout.mjs)
   const path = result[0];
   assert.strictEqual('lane' in path, false);
+});
+
+// ============================================================================
+// buildGhosts() tests
+// ============================================================================
+
+test('buildGhosts - empty input returns empty array', () => {
+  const result = buildGhosts([], new Map());
+  assert.deepStrictEqual(result, []);
+});
+
+test('buildGhosts - simple delete -> one ghost with right born/died/lifespan', () => {
+  const records = [
+    { hash: 'a1', parents: [], author: 'Ada', email: 'ada@example.com', date: '2026-11-01T10:00:00Z', message: 'Add login', parents: [] },
+    { hash: 'a2', parents: ['a1'], author: 'Ada', email: 'ada@example.com', date: '2026-11-02T10:00:00Z', message: 'Add utils', parents: ['a1'] },
+    { hash: 'a3', parents: ['a2'], author: 'Bob', email: 'bob@example.com', date: '2026-11-05T10:00:00Z', message: 'Delete login', parents: ['a2'] }
+  ];
+  
+  const nameStatusMap = new Map([
+    ['a1', [{ status: 'A', path: 'src/login.js', newPath: null }]],
+    ['a2', [{ status: 'A', path: 'src/utils.js', newPath: null }]],
+    ['a3', [{ status: 'D', path: 'src/login.js', newPath: null }]]
+  ]);
+  
+  const result = buildGhosts(records, nameStatusMap);
+  
+  assert.strictEqual(result.length, 1);
+  const ghost = result[0];
+  assert.strictEqual(ghost.path, 'src/login.js');
+  assert.strictEqual(ghost.born_commit, 'a1');
+  assert.strictEqual(ghost.born_date, '2026-11-01T10:00:00Z');
+  assert.strictEqual(ghost.died_commit, 'a3');
+  assert.strictEqual(ghost.died_date, '2026-11-05T10:00:00Z');
+  assert.strictEqual(ghost.died_by, 'Bob');
+  assert.strictEqual(ghost.how, 'deleted');
+  assert.strictEqual(ghost.lifespan_days, 4); // Nov 1 to Nov 5 = 4 days
+  assert.strictEqual(ghost.lifespan_commits, 2); // index 0 to index 2
+  assert.strictEqual(ghost.x, 0);
+  assert.strictEqual(ghost.y, 0);
+});
+
+test('buildGhosts - delete -> re-add -> alive at HEAD gives exactly one ghost', () => {
+  const records = [
+    { hash: 'a1', parents: [], author: 'Ada', email: 'ada@example.com', date: '2026-11-01T10:00:00Z', message: 'Add login', parents: [] },
+    { hash: 'a2', parents: ['a1'], author: 'Ada', email: 'ada@example.com', date: '2026-11-02T10:00:00Z', message: 'Delete login', parents: ['a1'] },
+    { hash: 'a3', parents: ['a2'], author: 'Bob', email: 'bob@example.com', date: '2026-11-03T10:00:00Z', message: 'Re-add login', parents: ['a2'] }
+  ];
+  
+  const nameStatusMap = new Map([
+    ['a1', [{ status: 'A', path: 'src/login.js', newPath: null }]],
+    ['a2', [{ status: 'D', path: 'src/login.js', newPath: null }]],
+    ['a3', [{ status: 'A', path: 'src/login.js', newPath: null }]]
+  ]);
+  
+  const result = buildGhosts(records, nameStatusMap);
+  
+  // Should have exactly one ghost (for the first life)
+  assert.strictEqual(result.length, 1);
+  const ghost = result[0];
+  assert.strictEqual(ghost.path, 'src/login.js');
+  assert.strictEqual(ghost.born_commit, 'a1');
+  assert.strictEqual(ghost.born_date, '2026-11-01T10:00:00Z');
+  assert.strictEqual(ghost.died_commit, 'a2');
+  assert.strictEqual(ghost.died_date, '2026-11-02T10:00:00Z');
+  assert.strictEqual(ghost.how, 'deleted');
+  assert.strictEqual(ghost.lifespan_days, 1);
+  
+  // At HEAD, login.js is alive (no ghost for second life)
+});
+
+test('buildGhosts - merge arrival never kills', () => {
+  // In topo order (oldest first): a1, b1, m1 (merge has parents a1, b1 so comes last)
+  const records = [
+    { hash: 'a1', parents: [], author: 'Ada', email: 'ada@example.com', date: '2026-11-01T10:00:00Z', message: 'Add login' },
+    { hash: 'b1', parents: ['a1'], author: 'Bob', email: 'bob@example.com', date: '2026-11-03T10:00:00Z', message: 'Add feature' },
+    { hash: 'm1', parents: ['a1', 'b1'], author: 'Carol', email: 'carol@example.com', date: '2026-11-05T10:00:00Z', message: 'Merge feature' }
+  ];
+  
+  // name-status for m1 includes 'src/feature.js' as A (merge arrival)
+  // feature.js was added by b1, so it's already live when m1 processes it
+  // The merge arrival rule says: if path is already live AND commit is merge, ignore it
+  const nameStatusMap = new Map([
+    ['a1', [{ status: 'A', path: 'src/login.js', newPath: null }]],
+    ['b1', [{ status: 'A', path: 'src/feature.js', newPath: null }]],
+    ['m1', [{ status: 'A', path: 'src/feature.js', newPath: null }]] // merge arrival - ignored
+  ]);
+  
+  const result = buildGhosts(records, nameStatusMap);
+  
+  // No ghosts - feature.js arrived via merge (already live, ignored)
+  assert.strictEqual(result.length, 0);
+});
+
+test('buildGhosts - rename continues the life (birth kept, no ghost)', () => {
+  const records = [
+    { hash: 'a1', parents: [], author: 'Ada', email: 'ada@example.com', date: '2026-11-01T10:00:00Z', message: 'Add login', parents: [] },
+    { hash: 'a2', parents: ['a1'], author: 'Bob', email: 'bob@example.com', date: '2026-11-05T10:00:00Z', message: 'Rename login', parents: ['a1'] }
+  ];
+  
+  const nameStatusMap = new Map([
+    ['a1', [{ status: 'A', path: 'src/login.js', newPath: null }]],
+    ['a2', [{ status: 'R', path: 'src/login.js', newPath: 'src/auth/login.js' }]]
+  ]);
+  
+  const result = buildGhosts(records, nameStatusMap);
+  
+  // No ghost - rename is continuation
+  assert.strictEqual(result.length, 0);
+  
+  // The live entry should now be under the new path
+  // (We can verify by checking behavior if we delete the renamed file)
+});
+
+test('buildGhosts - delete with unknown birth -> null birth/lifespan ghost', () => {
+  const records = [
+    { hash: 'a1', parents: [], author: 'Ada', email: 'ada@example.com', date: '2026-11-01T10:00:00Z', message: 'Initial', parents: [] },
+    { hash: 'a2', parents: ['a1'], author: 'Bob', email: 'bob@example.com', date: '2026-11-05T10:00:00Z', message: 'Delete unknown', parents: ['a1'] }
+  ];
+  
+  // src/old.js was deleted but never added in our walked window
+  const nameStatusMap = new Map([
+    ['a1', []],
+    ['a2', [{ status: 'D', path: 'src/old.js', newPath: null }]]
+  ]);
+  
+  const result = buildGhosts(records, nameStatusMap);
+  
+  assert.strictEqual(result.length, 1);
+  const ghost = result[0];
+  assert.strictEqual(ghost.path, 'src/old.js');
+  assert.strictEqual(ghost.born_commit, null);
+  assert.strictEqual(ghost.born_date, null);
+  assert.strictEqual(ghost.lifespan_days, null);
+  assert.strictEqual(ghost.lifespan_commits, null);
+  assert.strictEqual(ghost.died_commit, 'a2');
+  assert.strictEqual(ghost.died_date, '2026-11-05T10:00:00Z');
+  assert.strictEqual(ghost.died_by, 'Bob');
+  assert.strictEqual(ghost.how, 'deleted');
+});
+
+test('buildGhosts - re-add without recorded death -> "replaced" ghost', () => {
+  const records = [
+    { hash: 'a1', parents: [], author: 'Ada', email: 'ada@example.com', date: '2026-11-01T10:00:00Z', message: 'Add login', parents: [] },
+    { hash: 'a2', parents: ['a1'], author: 'Bob', email: 'bob@example.com', date: '2026-11-05T10:00:00Z', message: 'Add login again', parents: ['a1'] }
+  ];
+  
+  const nameStatusMap = new Map([
+    ['a1', [{ status: 'A', path: 'src/login.js', newPath: null }]],
+    ['a2', [{ status: 'A', path: 'src/login.js', newPath: null }]] // Re-add without death
+  ]);
+  
+  const result = buildGhosts(records, nameStatusMap);
+  
+  assert.strictEqual(result.length, 1);
+  const ghost = result[0];
+  assert.strictEqual(ghost.path, 'src/login.js');
+  assert.strictEqual(ghost.born_commit, 'a1');
+  assert.strictEqual(ghost.died_commit, 'a2');
+  assert.strictEqual(ghost.how, 'replaced');
+  assert.strictEqual(ghost.lifespan_days, 4);
+});
+
+test('buildGhosts - modify-only file -> no ghost', () => {
+  const records = [
+    { hash: 'a1', parents: [], author: 'Ada', email: 'ada@example.com', date: '2026-11-01T10:00:00Z', message: 'Add login', parents: [] },
+    { hash: 'a2', parents: ['a1'], author: 'Bob', email: 'bob@example.com', date: '2026-11-05T10:00:00Z', message: 'Modify login', parents: ['a1'] }
+  ];
+  
+  const nameStatusMap = new Map([
+    ['a1', [{ status: 'A', path: 'src/login.js', newPath: null }]],
+    ['a2', [{ status: 'M', path: 'src/login.js', newPath: null }]]
+  ]);
+  
+  const result = buildGhosts(records, nameStatusMap);
+  
+  // No ghosts - file is still alive at HEAD
+  assert.strictEqual(result.length, 0);
+});
+
+test('buildGhosts - complex scenario: multiple files, renames, deletes, merges', () => {
+  const records = [
+    { hash: 'c1', parents: [], author: 'Ada', email: 'ada@example.com', date: '2026-11-01T10:00:00Z', message: 'Add files', parents: [] },
+    { hash: 'c2', parents: ['c1'], author: 'Ada', email: 'ada@example.com', date: '2026-11-02T10:00:00Z', message: 'Add feature', parents: ['c1'] },
+    { hash: 'c3', parents: ['c1'], author: 'Bob', email: 'bob@example.com', date: '2026-11-03T10:00:00Z', message: 'Delete utils', parents: ['c1'] },
+    { hash: 'c4', parents: ['c2', 'c3'], author: 'Carol', email: 'carol@example.com', date: '2026-11-04T10:00:00Z', message: 'Merge branch', parents: ['c2', 'c3'] },
+    { hash: 'c5', parents: ['c4'], author: 'Bob', email: 'bob@example.com', date: '2026-11-05T10:00:00Z', message: 'Rename login', parents: ['c4'] },
+    { hash: 'c6', parents: ['c5'], author: 'Bob', email: 'bob@example.com', date: '2026-11-06T10:00:00Z', message: 'Delete feature', parents: ['c5'] }
+  ];
+  
+  const nameStatusMap = new Map([
+    ['c1', [
+      { status: 'A', path: 'src/login.js', newPath: null },
+      { status: 'A', path: 'src/utils.js', newPath: null }
+    ]],
+    ['c2', [{ status: 'A', path: 'src/feature.js', newPath: null }]],
+    ['c3', [{ status: 'D', path: 'src/utils.js', newPath: null }]], // utils dies
+    ['c4', [{ status: 'A', path: 'src/feature.js', newPath: null }]], // merge arrival - ignore
+    ['c5', [{ status: 'R', path: 'src/login.js', newPath: 'src/auth/login.js' }]], // rename
+    ['c6', [{ status: 'D', path: 'src/feature.js', newPath: null }]] // feature dies
+  ]);
+  
+  const result = buildGhosts(records, nameStatusMap);
+  
+  // Should have exactly 2 ghosts: utils and feature
+  assert.strictEqual(result.length, 2);
+  
+  // Find the ghosts by path
+  const utilsGhost = result.find(g => g.path === 'src/utils.js');
+  const featureGhost = result.find(g => g.path === 'src/feature.js');
+  
+  // utils: born c1, died c3
+  assert.ok(utilsGhost);
+  assert.strictEqual(utilsGhost.born_commit, 'c1');
+  assert.strictEqual(utilsGhost.died_commit, 'c3');
+  assert.strictEqual(utilsGhost.how, 'deleted');
+  assert.strictEqual(utilsGhost.lifespan_commits, 2); // index 0 to index 2
+  
+  // feature: born c2, died c6
+  assert.ok(featureGhost);
+  assert.strictEqual(featureGhost.born_commit, 'c2');
+  assert.strictEqual(featureGhost.died_commit, 'c6');
+  assert.strictEqual(featureGhost.how, 'deleted');
+  assert.strictEqual(featureGhost.lifespan_commits, 4); // index 1 to index 5
+  
+  // login.js is alive at HEAD (renamed to auth/login.js)
+  const authLoginGhost = result.find(g => g.path === 'src/auth/login.js');
+  assert.strictEqual(authLoginGhost, undefined);
+});
+
+test('buildGhosts - file deleted, re-added, then deleted again -> two ghosts', () => {
+  const records = [
+    { hash: 'c1', parents: [], author: 'Ada', email: 'ada@example.com', date: '2026-11-01T10:00:00Z', message: 'Add login', parents: [] },
+    { hash: 'c2', parents: ['c1'], author: 'Bob', email: 'bob@example.com', date: '2026-11-02T10:00:00Z', message: 'Delete login', parents: ['c1'] },
+    { hash: 'c3', parents: ['c2'], author: 'Carol', email: 'carol@example.com', date: '2026-11-03T10:00:00Z', message: 'Re-add login', parents: ['c2'] },
+    { hash: 'c4', parents: ['c3'], author: 'Dave', email: 'dave@example.com', date: '2026-11-04T10:00:00Z', message: 'Delete login again', parents: ['c3'] }
+  ];
+  
+  const nameStatusMap = new Map([
+    ['c1', [{ status: 'A', path: 'src/login.js', newPath: null }]],
+    ['c2', [{ status: 'D', path: 'src/login.js', newPath: null }]],
+    ['c3', [{ status: 'A', path: 'src/login.js', newPath: null }]],
+    ['c4', [{ status: 'D', path: 'src/login.js', newPath: null }]]
+  ]);
+  
+  const result = buildGhosts(records, nameStatusMap);
+  
+  // Two ghosts: first life (c1->c2) and second life (c3->c4)
+  assert.strictEqual(result.length, 2);
+  
+  const firstGhost = result.find(g => g.born_commit === 'c1');
+  const secondGhost = result.find(g => g.born_commit === 'c3');
+  
+  assert.ok(firstGhost);
+  assert.strictEqual(firstGhost.died_commit, 'c2');
+  assert.strictEqual(firstGhost.how, 'deleted');
+  
+  assert.ok(secondGhost);
+  assert.strictEqual(secondGhost.died_commit, 'c4');
+  assert.strictEqual(secondGhost.how, 'deleted');
+});
+
+test('buildGhosts - type change (T) -> no ghost', () => {
+  const records = [
+    { hash: 'c1', parents: [], author: 'Ada', email: 'ada@example.com', date: '2026-11-01T10:00:00Z', message: 'Add file', parents: [] },
+    { hash: 'c2', parents: ['c1'], author: 'Bob', email: 'bob@example.com', date: '2026-11-05T10:00:00Z', message: 'Change file type', parents: ['c1'] }
+  ];
+  
+  const nameStatusMap = new Map([
+    ['c1', [{ status: 'A', path: 'data.txt', newPath: null }]],
+    ['c2', [{ status: 'T', path: 'data.txt', newPath: null }]]
+  ]);
+  
+  const result = buildGhosts(records, nameStatusMap);
+  
+  assert.strictEqual(result.length, 0);
+});
+
+test('buildGhosts - copy (C) -> new life, no ghost', () => {
+  const records = [
+    { hash: 'c1', parents: [], author: 'Ada', email: 'ada@example.com', date: '2026-11-01T10:00:00Z', message: 'Add original', parents: [] },
+    { hash: 'c2', parents: ['c1'], author: 'Bob', email: 'bob@example.com', date: '2026-11-05T10:00:00Z', message: 'Copy original', parents: ['c1'] }
+  ];
+  
+  const nameStatusMap = new Map([
+    ['c1', [{ status: 'A', path: 'src/original.js', newPath: null }]],
+    ['c2', [{ status: 'C', path: 'src/original.js', newPath: 'src/copy.js' }]]
+  ]);
+  
+  const result = buildGhosts(records, nameStatusMap);
+  
+  // Copy creates a new life, original continues
+  assert.strictEqual(result.length, 0);
+});
+
+test('buildGhosts - delete of file that was renamed -> ghost for new path', () => {
+  const records = [
+    { hash: 'c1', parents: [], author: 'Ada', email: 'ada@example.com', date: '2026-11-01T10:00:00Z', message: 'Add file', parents: [] },
+    { hash: 'c2', parents: ['c1'], author: 'Bob', email: 'bob@example.com', date: '2026-11-05T10:00:00Z', message: 'Rename file', parents: ['c1'] },
+    { hash: 'c3', parents: ['c2'], author: 'Carol', email: 'carol@example.com', date: '2026-11-10T10:00:00Z', message: 'Delete renamed file', parents: ['c2'] }
+  ];
+  
+  const nameStatusMap = new Map([
+    ['c1', [{ status: 'A', path: 'src/old.js', newPath: null }]],
+    ['c2', [{ status: 'R', path: 'src/old.js', newPath: 'src/new.js' }]],
+    ['c3', [{ status: 'D', path: 'src/new.js', newPath: null }]]
+  ]);
+  
+  const result = buildGhosts(records, nameStatusMap);
+  
+  // Ghost for the new path (life continued through rename)
+  assert.strictEqual(result.length, 1);
+  const ghost = result[0];
+  assert.strictEqual(ghost.path, 'src/new.js');
+  assert.strictEqual(ghost.born_commit, 'c1'); // birth from original
+  assert.strictEqual(ghost.born_date, '2026-11-01T10:00:00Z');
+  assert.strictEqual(ghost.died_commit, 'c3');
+  assert.strictEqual(ghost.lifespan_commits, 2); // index 0 to index 2
+  assert.strictEqual(ghost.lifespan_days, 9);
 });
