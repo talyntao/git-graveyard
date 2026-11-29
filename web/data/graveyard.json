@@ -1,0 +1,465 @@
+{
+  "meta": {
+    "repo": "/home/talyn/kiroween/git-graveyard",
+    "commit_count": 12,
+    "repo_commit_total": 12,
+    "truncated": false,
+    "empty": false,
+    "branches": [
+      "main"
+    ],
+    "authors": [
+      "Talyn Tao"
+    ],
+    "ghost_count": 0,
+    "generated_at": "2026-11-29T03:16:21.812Z"
+  },
+  "tombstones": [
+    {
+      "hash": "bcd1b0a99f537a73d90e963651552503b1bc0f6a",
+      "short": "bcd1b0a",
+      "parents": [],
+      "parent_count": 0,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T09:50:48+08:00",
+      "message": "chore: steering + data-pipeline spec + design reference (acceptance oracle)",
+      "files_changed": 8,
+      "files": [
+        {
+          "path": ".kiro/specs/git-data-pipeline/design.md",
+          "status": "A",
+          "insertions": 87,
+          "deletions": 0
+        },
+        {
+          "path": ".kiro/specs/git-data-pipeline/requirements.md",
+          "status": "A",
+          "insertions": 117,
+          "deletions": 0
+        },
+        {
+          "path": ".kiro/specs/git-data-pipeline/tasks.md",
+          "status": "A",
+          "insertions": 29,
+          "deletions": 0
+        },
+        {
+          "path": ".kiro/steering/product.md",
+          "status": "A",
+          "insertions": 63,
+          "deletions": 0
+        },
+        {
+          "path": ".kiro/steering/structure.md",
+          "status": "A",
+          "insertions": 46,
+          "deletions": 0
+        },
+        {
+          "path": ".kiro/steering/tech.md",
+          "status": "A",
+          "insertions": 48,
+          "deletions": 0
+        },
+        {
+          "path": "DESIGN.md",
+          "status": "A",
+          "insertions": 282,
+          "deletions": 0
+        },
+        {
+          "path": "LICENSE",
+          "status": "A",
+          "insertions": 21,
+          "deletions": 0
+        }
+      ],
+      "insertions": 693,
+      "deletions": 0,
+      "lane": 0,
+      "x": -3,
+      "y": 1188
+    },
+    {
+      "hash": "b1dccd21db3af9508fbce989c6a79c9c94144a7a",
+      "short": "b1dccd2",
+      "parents": [
+        "bcd1b0a99f537a73d90e963651552503b1bc0f6a"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T09:55:05+08:00",
+      "message": "spec: align pipeline spec with validated DESIGN.md (authority)",
+      "files_changed": 4,
+      "files": [
+        {
+          "path": ".kiro/specs/git-data-pipeline/design.md",
+          "status": "M",
+          "insertions": 66,
+          "deletions": 32
+        },
+        {
+          "path": ".kiro/specs/git-data-pipeline/requirements.md",
+          "status": "M",
+          "insertions": 79,
+          "deletions": 40
+        },
+        {
+          "path": ".kiro/specs/git-data-pipeline/tasks.md",
+          "status": "M",
+          "insertions": 41,
+          "deletions": 15
+        },
+        {
+          "path": ".kiro/steering/tech.md",
+          "status": "M",
+          "insertions": 12,
+          "deletions": 7
+        }
+      ],
+      "insertions": 198,
+      "deletions": 94,
+      "lane": 0,
+      "x": 4,
+      "y": 1121
+    },
+    {
+      "hash": "1f224973e8d7d3d94e148270ea0c24dff863c7c9",
+      "short": "1f22497",
+      "parents": [
+        "b1dccd21db3af9508fbce989c6a79c9c94144a7a"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T10:03:29+08:00",
+      "message": "feat(pipeline): CLI skeleton for generate.mjs (task 1)",
+      "files_changed": 1,
+      "files": [
+        {
+          "path": "tools/pipeline/generate.mjs",
+          "status": "A",
+          "insertions": 188,
+          "deletions": 0
+        }
+      ],
+      "insertions": 188,
+      "deletions": 0,
+      "lane": 0,
+      "x": -3,
+      "y": 1006
+    },
+    {
+      "hash": "0d9b710adc5ef5544ea84f2210ea09d5209a6317",
+      "short": "0d9b710",
+      "parents": [
+        "1f224973e8d7d3d94e148270ea0c24dff863c7c9"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T10:13:42+08:00",
+      "message": "feat(pipeline): git log parsers parseLog/parseNameStatus/parseNumstat (task 2)",
+      "files_changed": 2,
+      "files": [
+        {
+          "path": "tools/pipeline/parse.mjs",
+          "status": "A",
+          "insertions": 226,
+          "deletions": 0
+        },
+        {
+          "path": "tools/pipeline/parse.test.mjs",
+          "status": "A",
+          "insertions": 438,
+          "deletions": 0
+        }
+      ],
+      "insertions": 664,
+      "deletions": 0,
+      "lane": 0,
+      "x": -13,
+      "y": 861
+    },
+    {
+      "hash": "83b79c65a598585472d0a5a15d7e10278e70380f",
+      "short": "83b79c6",
+      "parents": [
+        "0d9b710adc5ef5544ea84f2210ea09d5209a6317"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T10:23:44+08:00",
+      "message": "feat(pipeline): buildTombstones + buildPaths in model.mjs (task 3)",
+      "files_changed": 2,
+      "files": [
+        {
+          "path": "tools/pipeline/model.mjs",
+          "status": "A",
+          "insertions": 70,
+          "deletions": 0
+        },
+        {
+          "path": "tools/pipeline/model.test.mjs",
+          "status": "A",
+          "insertions": 318,
+          "deletions": 0
+        }
+      ],
+      "insertions": 388,
+      "deletions": 0,
+      "lane": 0,
+      "x": -6,
+      "y": 780
+    },
+    {
+      "hash": "ed214323b508cfc178d78f5f4f1afecfcd88a926",
+      "short": "ed21432",
+      "parents": [
+        "83b79c65a598585472d0a5a15d7e10278e70380f"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T10:23:44+08:00",
+      "message": "fix(pipeline): rename entries keyed on new path; branch fmt %09",
+      "files_changed": 3,
+      "files": [
+        {
+          "path": ".kiro/specs/git-data-pipeline/design.md",
+          "status": "M",
+          "insertions": 4,
+          "deletions": 2
+        },
+        {
+          "path": "tools/pipeline/parse.mjs",
+          "status": "M",
+          "insertions": 5,
+          "deletions": 3
+        },
+        {
+          "path": "tools/pipeline/parse.test.mjs",
+          "status": "M",
+          "insertions": 1,
+          "deletions": 1
+        }
+      ],
+      "insertions": 10,
+      "deletions": 6,
+      "lane": 0,
+      "x": 7,
+      "y": 680
+    },
+    {
+      "hash": "1600d2bf46fdb9af4078765caa201894a28f901f",
+      "short": "1600d2b",
+      "parents": [
+        "ed214323b508cfc178d78f5f4f1afecfcd88a926"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T10:31:22+08:00",
+      "message": "feat(pipeline): ghost detection buildGhosts in model.mjs (task 4)",
+      "files_changed": 2,
+      "files": [
+        {
+          "path": "tools/pipeline/model.mjs",
+          "status": "M",
+          "insertions": 170,
+          "deletions": 0
+        },
+        {
+          "path": "tools/pipeline/model.test.mjs",
+          "status": "M",
+          "insertions": 319,
+          "deletions": 1
+        }
+      ],
+      "insertions": 489,
+      "deletions": 1,
+      "lane": 0,
+      "x": -10,
+      "y": 569
+    },
+    {
+      "hash": "532da9fa7a64dd380550db99f1a08841cc228cb5",
+      "short": "532da9f",
+      "parents": [
+        "1600d2bf46fdb9af4078765caa201894a28f901f"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T10:40:12+08:00",
+      "message": "feat(pipeline): branch lanes + hash jitter layout (task 5)",
+      "files_changed": 2,
+      "files": [
+        {
+          "path": "tools/pipeline/layout.mjs",
+          "status": "A",
+          "insertions": 241,
+          "deletions": 0
+        },
+        {
+          "path": "tools/pipeline/layout.test.mjs",
+          "status": "A",
+          "insertions": 345,
+          "deletions": 0
+        }
+      ],
+      "insertions": 586,
+      "deletions": 0,
+      "lane": 0,
+      "x": 0,
+      "y": 462
+    },
+    {
+      "hash": "b07e95c762df46a63d4fd5a2b4a8ed8d20ec7c39",
+      "short": "b07e95c",
+      "parents": [
+        "532da9fa7a64dd380550db99f1a08841cc228cb5"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T10:53:46+08:00",
+      "message": "feat(pipeline): wire generate.mjs end-to-end with truncation + meta (task 6)",
+      "files_changed": 1,
+      "files": [
+        {
+          "path": "tools/pipeline/generate.mjs",
+          "status": "M",
+          "insertions": 322,
+          "deletions": 3
+        }
+      ],
+      "insertions": 322,
+      "deletions": 3,
+      "lane": 0,
+      "x": -13,
+      "y": 311
+    },
+    {
+      "hash": "1312a94dc1c354b1b1823037eb126c1711f2ddb7",
+      "short": "1312a94",
+      "parents": [
+        "b07e95c762df46a63d4fd5a2b4a8ed8d20ec7c39"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T10:53:46+08:00",
+      "message": "fix(pipeline): merge fill-in direction, empty-entry guard, ghost window",
+      "files_changed": 3,
+      "files": [
+        {
+          "path": ".kiro/specs/git-data-pipeline/design.md",
+          "status": "M",
+          "insertions": 2,
+          "deletions": 1
+        },
+        {
+          "path": ".kiro/specs/git-data-pipeline/requirements.md",
+          "status": "M",
+          "insertions": 6,
+          "deletions": 2
+        },
+        {
+          "path": "tools/pipeline/layout.mjs",
+          "status": "M",
+          "insertions": 8,
+          "deletions": 2
+        }
+      ],
+      "insertions": 16,
+      "deletions": 5,
+      "lane": 0,
+      "x": 17,
+      "y": 204
+    },
+    {
+      "hash": "d533c971609ff9f9cccc24a8d49fa0f268b52a32",
+      "short": "d533c97",
+      "parents": [
+        "1312a94dc1c354b1b1823037eb126c1711f2ddb7"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T11:08:28+08:00",
+      "message": "test(pipeline): deterministic fixture + end-to-end suite (task 7)",
+      "files_changed": 2,
+      "files": [
+        {
+          "path": "tools/fixtures/make-fixture.sh",
+          "status": "A",
+          "insertions": 124,
+          "deletions": 0
+        },
+        {
+          "path": "tools/pipeline/e2e.test.mjs",
+          "status": "A",
+          "insertions": 175,
+          "deletions": 0
+        }
+      ],
+      "insertions": 299,
+      "deletions": 0,
+      "lane": 0,
+      "x": -14,
+      "y": 132
+    },
+    {
+      "hash": "a2888563eac588f100cae6f6a74b9ebce479444b",
+      "short": "a288856",
+      "parents": [
+        "d533c971609ff9f9cccc24a8d49fa0f268b52a32"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T11:15:20+08:00",
+      "message": "test(pipeline): property-based suite for parser + layout (task 8)",
+      "files_changed": 1,
+      "files": [
+        {
+          "path": "tools/pipeline/pbt.test.mjs",
+          "status": "A",
+          "insertions": 700,
+          "deletions": 0
+        }
+      ],
+      "insertions": 700,
+      "deletions": 0,
+      "lane": 0,
+      "x": 2,
+      "y": 15
+    }
+  ],
+  "paths": [
+    {
+      "name": "main",
+      "tip": "a2888563eac588f100cae6f6a74b9ebce479444b",
+      "tip_short": "a288856",
+      "lane": 0,
+      "is_head": true
+    }
+  ],
+  "ghosts": []
+}
