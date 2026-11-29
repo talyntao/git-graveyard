@@ -1,8 +1,8 @@
 {
   "meta": {
     "repo": "/home/talyn/kiroween/git-graveyard",
-    "commit_count": 12,
-    "repo_commit_total": 12,
+    "commit_count": 13,
+    "repo_commit_total": 13,
     "truncated": false,
     "empty": false,
     "branches": [
@@ -12,7 +12,7 @@
       "Talyn Tao"
     ],
     "ghost_count": 0,
-    "generated_at": "2026-11-29T03:16:21.812Z"
+    "generated_at": "2026-11-29T03:25:21.303Z"
   },
   "tombstones": [
     {
@@ -80,7 +80,7 @@
       "deletions": 0,
       "lane": 0,
       "x": -3,
-      "y": 1188
+      "y": 1298
     },
     {
       "hash": "b1dccd21db3af9508fbce989c6a79c9c94144a7a",
@@ -125,7 +125,7 @@
       "deletions": 94,
       "lane": 0,
       "x": 4,
-      "y": 1121
+      "y": 1231
     },
     {
       "hash": "1f224973e8d7d3d94e148270ea0c24dff863c7c9",
@@ -152,7 +152,7 @@
       "deletions": 0,
       "lane": 0,
       "x": -3,
-      "y": 1006
+      "y": 1116
     },
     {
       "hash": "0d9b710adc5ef5544ea84f2210ea09d5209a6317",
@@ -185,7 +185,7 @@
       "deletions": 0,
       "lane": 0,
       "x": -13,
-      "y": 861
+      "y": 971
     },
     {
       "hash": "83b79c65a598585472d0a5a15d7e10278e70380f",
@@ -218,7 +218,7 @@
       "deletions": 0,
       "lane": 0,
       "x": -6,
-      "y": 780
+      "y": 890
     },
     {
       "hash": "ed214323b508cfc178d78f5f4f1afecfcd88a926",
@@ -257,7 +257,7 @@
       "deletions": 6,
       "lane": 0,
       "x": 7,
-      "y": 680
+      "y": 790
     },
     {
       "hash": "1600d2bf46fdb9af4078765caa201894a28f901f",
@@ -290,7 +290,7 @@
       "deletions": 1,
       "lane": 0,
       "x": -10,
-      "y": 569
+      "y": 679
     },
     {
       "hash": "532da9fa7a64dd380550db99f1a08841cc228cb5",
@@ -323,7 +323,7 @@
       "deletions": 0,
       "lane": 0,
       "x": 0,
-      "y": 462
+      "y": 572
     },
     {
       "hash": "b07e95c762df46a63d4fd5a2b4a8ed8d20ec7c39",
@@ -350,7 +350,7 @@
       "deletions": 3,
       "lane": 0,
       "x": -13,
-      "y": 311
+      "y": 421
     },
     {
       "hash": "1312a94dc1c354b1b1823037eb126c1711f2ddb7",
@@ -389,7 +389,7 @@
       "deletions": 5,
       "lane": 0,
       "x": 17,
-      "y": 204
+      "y": 314
     },
     {
       "hash": "d533c971609ff9f9cccc24a8d49fa0f268b52a32",
@@ -422,7 +422,7 @@
       "deletions": 0,
       "lane": 0,
       "x": -14,
-      "y": 132
+      "y": 242
     },
     {
       "hash": "a2888563eac588f100cae6f6a74b9ebce479444b",
@@ -449,14 +449,53 @@
       "deletions": 0,
       "lane": 0,
       "x": 2,
-      "y": 15
+      "y": 125
+    },
+    {
+      "hash": "715ece53cc85d463a6493f4f397b44e71fadec72",
+      "short": "715ece5",
+      "parents": [
+        "a2888563eac588f100cae6f6a74b9ebce479444b"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T11:25:02+08:00",
+      "message": "docs+data: shipped example + README (tasks 9-10)",
+      "files_changed": 3,
+      "files": [
+        {
+          "path": "README.md",
+          "status": "A",
+          "insertions": 49,
+          "deletions": 0
+        },
+        {
+          "path": "examples/README.md",
+          "status": "A",
+          "insertions": 25,
+          "deletions": 0
+        },
+        {
+          "path": "web/data/graveyard.json",
+          "status": "A",
+          "insertions": 465,
+          "deletions": 0
+        }
+      ],
+      "insertions": 539,
+      "deletions": 0,
+      "lane": 0,
+      "x": -4,
+      "y": 12
     }
   ],
   "paths": [
     {
       "name": "main",
-      "tip": "a2888563eac588f100cae6f6a74b9ebce479444b",
-      "tip_short": "a288856",
+      "tip": "715ece53cc85d463a6493f4f397b44e71fadec72",
+      "tip_short": "715ece5",
       "lane": 0,
       "is_head": true
     }

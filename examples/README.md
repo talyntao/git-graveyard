@@ -8,8 +8,8 @@ The `web/data/graveyard.json` file in the shipped demo was generated from the
 git-graveyard repository itself (`/home/talyn/kiroween/git-graveyard`).
 
 - **HEAD commit:** `a2888563eac588f100cae6f6a74b9ebce479444b`
-- **Generated:** 2026-11-29T03:16:21.812Z (from commit date 2026-11-29 11:15:20 +0800)
-- **Total commits in repo:** 12
+- **Generated:** 2026-11-29T03:25:21.303Z (from commit date)
+- **Total commits in repo:** 13
 - **Truncated:** No
 
 ## Regeneration
