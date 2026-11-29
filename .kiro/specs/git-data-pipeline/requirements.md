@@ -1,5 +1,12 @@
 # Requirements — Git Data Pipeline (Spec #1)
 
+> Authority note (added 2026-11-29): the validated prototype design in
+> `DESIGN.md` (repo root) is the acceptance oracle for this spec. Where
+> this file, `design.md`, or `tasks.md` conflicts with `DESIGN.md`, the
+> prototype design wins. The prototype itself (`pipeline.py`) is a
+> reference only — its code must NOT be copied into this repo; Kiro
+> re-implements from these specs.
+
 ## Introduction
 
 The pipeline converts a git repository's history into a single JSON
@@ -13,7 +20,8 @@ Git Graveyard: no model, no graveyard. It runs offline, shells out to the
 - **Path**: one branch rendered as a walkway.
 - **Ghost**: a file that was deleted at some commit and never re-added
   afterwards.
-- **Model**: the `graveyard.json` document (schema in `design.md`).
+- **Model**: the `graveyard.json` document (schema in `design.md`, which
+  mirrors `DESIGN.md` §1).
 
 ## Requirements
 
@@ -27,15 +35,22 @@ local git repository so that its full history becomes model data.
 1. WHEN the operator runs `node tools/pipeline/generate.mjs <repoPath> <outPath>`
    THEN the system SHALL invoke `git -C <repoPath> log` with a machine-readable
    format capturing, per commit: full hash, parent hashes, author name,
-   author date (ISO 8601), subject line, and body.
+   author email, author date (ISO 8601), and subject line. Log order SHALL
+   be `--all --topo-order --reverse` (parents before children, oldest first).
 2. IF `<repoPath>` is not a git repository THEN the system SHALL exit
-   non-zero with a one-line error naming the path, and SHALL NOT write an
+   **2** with a one-line error naming the path, and SHALL NOT write an
    output file.
-3. WHEN a repository has zero commits THEN the system SHALL exit non-zero
-   with a clear "empty repository" error.
+3. WHEN a repository has zero commits THEN the system SHALL exit **0** and
+   write a valid empty graveyard (`meta.empty: true`, zeroed meta,
+   empty arrays) instead of crashing.
 4. THE SYSTEM SHALL also capture, per commit, the list of files changed
-   with their change type (added / modified / deleted / renamed), using
-   `git log --name-status`.
+   with their change type (added / modified / deleted / renamed /
+   copied / type-changed), using `git log --name-status -M`, and per-file
+   line counts using `--numstat` (binary files report 0/0), joined on the
+   *new* path for renames.
+5. Merge commits SHALL have their file lists filled via `diff-tree`
+   against the first parent; an "A" event at a merge for an already-live
+   path is an arrival, never a death (see `DESIGN.md` §4.1).
 
 ### Requirement 2: Tombstones
 
@@ -44,14 +59,18 @@ readable epitaph and life story.
 
 #### Acceptance Criteria
 
-1. THE SYSTEM SHALL emit one tombstone per commit containing: `id` (full
-   hash), `shortId` (7 chars), `epitaph` (commit subject, trimmed, max 120
-   chars), `message` (full body, may be empty), `author`, `date`,
-   `parents` (array of hashes), `filesChanged` (count), and
-   `isMerge` (true iff more than one parent).
-2. WHERE a commit subject is empty THE SYSTEM SHALL use the epitaph
+1. THE SYSTEM SHALL emit one tombstone per commit containing (exact field
+   names per `DESIGN.md` §1): `hash` (full), `short` (7 chars),
+   `parents` (only parents present in the emitted set), `parent_count`
+   (true parent count), `is_merge` (true iff more than one parent),
+   `author`, `email`, `date` (ISO 8601 author date), `message` (commit
+   subject line), `files_changed` (count), `files` (array of
+   `{path, status, insertions, deletions}`), `insertions` and `deletions`
+   (commit totals), `lane`, `x`, `y`.
+2. WHERE a commit subject is empty THE SYSTEM SHALL use the message
    `"(no message)"`.
-3. THE SYSTEM SHALL order tombstones newest-first in the output array.
+3. THE SYSTEM SHALL order tombstones in topo order, oldest first (the
+   layout index order of `DESIGN.md` §2).
 
 ### Requirement 3: Paths (branches)
 
@@ -61,11 +80,12 @@ graveyard's shape reflects how the work actually flowed.
 #### Acceptance Criteria
 
 1. THE SYSTEM SHALL emit one path per branch reported by
-   `git branch -a --format=...`, containing: `name`, and `tipCommit`
-   (hash the branch points at).
+   `git branch -a --format=...`, containing: `name`, `tip` (full hash),
+   `tip_short` (7 chars), `lane`, and `is_head` (true for the HEAD
+   branch).
 2. THE SYSTEM SHALL mark the repository's default branch (HEAD target)
-   with `isMain: true`; exactly one path SHALL have `isMain: true` when
-   HEAD is attached.
+   with `is_head: true`; exactly one path SHALL have `is_head: true`
+   when HEAD is attached.
 
 ### Requirement 4: Ghosts (deleted files)
 
@@ -75,14 +95,21 @@ so I can discover what used to exist.
 #### Acceptance Criteria
 
 1. WHEN a file is deleted in some commit AND is not present in the tree at
-   HEAD THEN the system SHALL emit one ghost for it containing: `path`,
-   `bornCommit` (first commit that added it, if discoverable), `diedCommit`
-   (the deleting commit's hash), `diedDate`, and `killer` (author of the
-   deleting commit).
+   HEAD THEN the system SHALL emit one ghost for it containing:
+   `path`, `born_commit` (first commit that added it, or null if its
+   birth was never observed), `born_date` (or null), `died_commit` (the
+   deleting commit's hash), `died_date`, `died_by` (author of the
+   deleting commit), `lifespan_days` (float, or null if birth unknown),
+   `lifespan_commits` (topo-index distance, or null), `how`
+   (`deleted` | `replaced`), `x`, `y` (death stone's position + (46, −30)).
 2. IF a file was deleted and later re-added and still exists at HEAD THEN
-   the system SHALL NOT emit a ghost for it.
-3. THE SYSTEM SHALL cap ghosts at 200, keeping the most recently died;
-   WHEN capped, the model SHALL record `ghostsTruncated: true`.
+   the system SHALL NOT emit a ghost for it; the delete → re-add pair
+   SHALL produce exactly one ghost for the earlier life.
+3. Renames are continuations, not deaths: a file's life (and birth date)
+   carries to the new path under `-M` detection.
+4. A file arriving via a merge SHALL NEVER produce a ghost.
+5. THE SYSTEM SHALL NOT cap the ghost count (no 200 cap; the prototype
+   design carries no cap).
 
 ### Requirement 5: Layout coordinates
 
@@ -91,27 +118,39 @@ I can paint without thinking.
 
 #### Acceptance Criteria
 
-1. THE SYSTEM SHALL assign each tombstone integer grid coordinates
-   `(x, y)`: commits laid out in chronological order (oldest at the
-   entrance, i.e. smallest y), in rows of 8, with merge commits offset by
-   one extra column gap after them.
-2. THE SYSTEM SHALL assign each ghost the coordinates of its `diedCommit`
-   tombstone, offset by (0.5, -0.5).
-3. THE SYSTEM SHALL include `bounds: { width, height }` covering all
-   assigned coordinates plus a margin of 2 cells.
-4. THE SYSTEM SHALL guarantee no two tombstones share the same `(x, y)`.
+1. THE SYSTEM SHALL assign coordinates per `DESIGN.md` §2 (authoritative,
+   NOT rows-of-8): order is `git log --all --topo-order --reverse`;
+   the HEAD branch's first-parent chain is lane 0, each other branch
+   (name order) claims the next lane for its first-parent chain, and
+   commits on no surviving branch's chain inherit the lane of their
+   first child (hash order) that has one, else a fresh lane;
+   `x = lane × 170 + jitter(hash, ±18)`, `y = (n−1−i) × 110 +
+   jitter(hash, ±22)` with hash-derived jitter, oldest at the bottom,
+   newest at the top.
+2. THE SYSTEM SHALL assign each ghost the coordinates of its `died_commit`
+   tombstone, offset by (46, −30).
+3. THE SYSTEM SHALL guarantee no two tombstones share the same `(x, y)`.
+4. THE SYSTEM SHALL guarantee determinism: the same repo state yields
+   identical `(hash, x, y)` triples across runs.
 
 ### Requirement 6: Determinism and scale guardrails
 
 #### Acceptance Criteria
 
 1. WHEN the pipeline runs twice on the same repository state THEN the two
-   outputs SHALL be byte-identical.
+   outputs SHALL be identical except for `meta.generated_at` (a
+   generation timestamp, which is allowed to differ).
 2. WHEN a repository has more than `maxCommits` commits (CLI flag,
-   default 400) THEN the system SHALL keep the newest `maxCommits - 1`
-   plus the root commit, and SHALL set `truncated: true` in the model.
-3. THE SYSTEM SHALL record in the model: `repoName` (basename of the
-   path), `generatedFrom` (HEAD hash), `commitCount`, and
-   `schemaVersion: 1`.
+   default **2000**) THEN the system SHALL keep the most recent
+   `maxCommits` commits in topo order and SHALL set `truncated: true`
+   in the model. Parents outside the window are dropped from
+   `parents[]` (true count kept in `parent_count`); files whose birth
+   fell outside the window produce ghosts with null birth/lifespan.
+3. THE SYSTEM SHALL record in the model a `meta` object with: `repo`
+   (absolute path as given), `commit_count` (tombstones emitted),
+   `repo_commit_total` (`git rev-list --all --count`), `truncated`,
+   `empty`, `branches` (names), `authors` (sorted), `ghost_count`, and
+   `generated_at` (ISO 8601).
 4. THE SYSTEM SHALL complete a 400-commit repository in under 5 seconds
    on the build node (i5-6500 class hardware).
+5. Bare repos are accepted; a non-git path exits 2 (see Req 1.2).

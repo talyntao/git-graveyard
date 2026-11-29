@@ -21,15 +21,20 @@
   no analytics. Everything vendored or system-provided.
 - **No external LLM anywhere** — not in the app, not in the pipeline.
   Keeper answers are computed from the model by rules and templates.
-- **Deterministic pipeline**: same repo state → byte-identical
-  `graveyard.json` (stable sort orders, no timestamps of generation inside
-  the model except data derived from git itself).
+- **Deterministic pipeline**: same repo state → identical `(hash, x, y)`
+  triples and identical model, except `meta.generated_at` (a generation
+  timestamp, allowed to differ). Stable sort orders, no other timestamps
+  inside the model.
 - **Layout is part of the model**: the pipeline assigns each tombstone
-  grid coordinates (x, y) and each path its polyline, so the renderer is a
-  dumb painter and layout logic is testable headlessly.
+  lane + coordinates (x, y) per `DESIGN.md` §2 (branch lanes + hash
+  jitter) and each path its lane, so the renderer is a dumb painter and
+  layout logic is testable headlessly.
 - **Scale guardrails**: cap rendered commits at a configurable `maxCommits`
-  (default 400, most recent first with the root commit always kept); the
-  model records `truncated: true` when capped. Ghosts capped at 200.
+  (default 2000, most recent first in topo order); the model records
+  `truncated: true` when capped. Ghosts are NOT capped.
+- **Acceptance oracle**: `DESIGN.md` at the repo root (the validated
+  prototype design) outranks every spec file where they conflict.
+  Prototype code is a reference only — never copy it into this repo.
 
 ## Testing
 
