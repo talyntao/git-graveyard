@@ -35,7 +35,7 @@ git CLI ──► parse.mjs ──► model.mjs ──► layout.mjs ──► g
 git -C <repo> log --all --topo-order --reverse --format=%H%x1f%P%x1f%an%x1f%ae%x1f%aI%x1f%s%x1e
 git -C <repo> log --all --topo-order --reverse --name-status -M --format=commit:%H
 git -C <repo> log --all --topo-order --reverse --numstat --format=commit:%H
-git -C <repo> branch -a --format=%(refname:short)%x1f%(objectname)
+git -C <repo> branch -a --format=%(refname:short)%09%(objectname)
 git -C <repo> symbolic-ref --short HEAD            # may fail if detached
 git -C <repo> ls-tree -r --name-only HEAD           # files alive today
 git -C <repo> rev-list --all --count
@@ -46,7 +46,9 @@ git -C <repo> diff-tree -r --no-commit-id --name-status -M --numstat <merge> <me
 `--all` so branch-only commits are not lost. Duplicate hashes across the
 log calls are joined by hash. `--topo-order --reverse` gives parents
 before children. Numstat is joined to name-status on the *new* path for
-renames; binary files (`- -`) store 0/0.
+renames; binary files (`- -`) store 0/0. Note: `git branch --format`
+does NOT expand `%x1f` (verified on git 2.43 — it stays literal), so
+the branch listing uses `%09` (tab) as separator instead.
 
 ## Output schema (`graveyard.json`)
 

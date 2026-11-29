@@ -210,12 +210,14 @@ export function joinFileData(commit, nameStatusMap, numstatMap) {
   const files = [];
 
   for (const change of nameStatus) {
-    // For renames, join on new path; for others, use the path directly
-    const joinPath = change.status === 'R' ? change.newPath : change.path;
+    // For renames/copies, the file entry is keyed on the NEW path
+    // (per DESIGN.md §1: joined on the new path for renames);
+    // numstat is likewise joined on the new path.
+    const joinPath = change.newPath || change.path;
     const stats = numstat.get(joinPath) || { insertions: 0, deletions: 0 };
 
     files.push({
-      path: change.path,
+      path: joinPath,
       status: change.status,
       insertions: stats.insertions,
       deletions: stats.deletions

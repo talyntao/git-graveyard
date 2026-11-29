@@ -394,7 +394,7 @@ test('joinFileData - joins renames on new path', () => {
   const result = joinFileData(commit, nameStatus, numstat);
   
   assert.deepStrictEqual(result, [
-    { path: 'old/path.js', status: 'R', insertions: 10, deletions: 5 }
+    { path: 'new/path.js', status: 'R', insertions: 10, deletions: 5 }
   ]);
 });
 
