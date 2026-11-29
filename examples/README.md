@@ -7,7 +7,7 @@ This directory contains pre-generated graveyard data for demonstration.
 The `web/data/graveyard.json` file in the shipped demo was generated from the
 git-graveyard repository itself (`/home/talyn/kiroween/git-graveyard`).
 
-- **HEAD commit:** `a2888563eac588f100cae6f6a74b9ebce479444b`
+- **HEAD commit:** `715ece53cc85d463a6493f4f397b44e71fadec72`
 - **Generated:** 2026-11-29T03:25:21.303Z (from commit date)
 - **Total commits in repo:** 13
 - **Truncated:** No
