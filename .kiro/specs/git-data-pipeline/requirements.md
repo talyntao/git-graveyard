@@ -49,8 +49,12 @@ local git repository so that its full history becomes model data.
    line counts using `--numstat` (binary files report 0/0), joined on the
    *new* path for renames.
 5. Merge commits SHALL have their file lists filled via `diff-tree`
-   against the first parent; an "A" event at a merge for an already-live
-   path is an arrival, never a death (see `DESIGN.md` §4.1).
+   against the first parent, diffing FIRST PARENT -> MERGE
+   (`diff-tree <merge>^1 <merge>`, two separate calls for --name-status
+   and --numstat). The reversed order reports the branch files as
+   DELETED and manufactures a phantom ghost — the DESIGN.md §4.1 trap;
+   an "A" event at a merge for an already-live path is an arrival,
+   never a death (see `DESIGN.md` §4.1).
 
 ### Requirement 2: Tombstones
 

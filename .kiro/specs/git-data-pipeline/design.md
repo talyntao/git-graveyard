@@ -40,7 +40,8 @@ git -C <repo> symbolic-ref --short HEAD            # may fail if detached
 git -C <repo> ls-tree -r --name-only HEAD           # files alive today
 git -C <repo> rev-list --all --count
 git -C <repo> rev-parse HEAD
-git -C <repo> diff-tree -r --no-commit-id --name-status -M --numstat <merge> <merge>^1   # merge file fill-in
+git -C <repo> diff-tree -r --no-commit-id --name-status -M <merge>^1 <merge>   # merge file fill-in, first parent -> merge
+git -C <repo> diff-tree -r --no-commit-id --numstat <merge>^1 <merge>            # (separate call: one call with both flags interleaves the two formats)
 ```
 
 `--all` so branch-only commits are not lost. Duplicate hashes across the

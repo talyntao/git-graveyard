@@ -199,9 +199,15 @@ export function layoutGhosts(ghosts, tombstonesByHash) {
 export function layoutPaths(paths, laneMap) {
   return paths.map(path => {
     const lane = laneMap.get(path.tip) ?? 0;
+    // Key order matches the DESIGN.md §1 schema (lane before is_head),
+    // so the emitted JSON is byte-identical to the prototype's for the
+    // same repo (except meta.generated_at).
     return {
-      ...path,
-      lane
+      name: path.name,
+      tip: path.tip,
+      tip_short: path.tip_short,
+      lane,
+      is_head: path.is_head
     };
   });
 }
