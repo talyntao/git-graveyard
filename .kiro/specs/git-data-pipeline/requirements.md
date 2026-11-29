@@ -114,6 +114,13 @@ so I can discover what used to exist.
 4. A file arriving via a merge SHALL NEVER produce a ghost.
 5. THE SYSTEM SHALL NOT cap the ghost count (no 200 cap; the prototype
    design carries no cap).
+6. A deletion that surfaces AGAIN at a merge commit (the merge's
+   diff-tree vs its first parent re-lists a deletion made on the merged
+   branch) SHALL NOT create a second ghost: the life was already closed
+   by the branch commit's deletion. One file life = one ghost. (The
+   validated prototype double-counts this edge — two ghosts for one
+   file — and this spec deliberately diverges from it; verified
+   2026-11-29 on a branch-delete-then-merge repo.)
 
 ### Requirement 5: Layout coordinates
 

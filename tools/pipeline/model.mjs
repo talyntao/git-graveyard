@@ -142,7 +142,14 @@ export function buildGhosts(records, nameStatusMap) {
         case 'D': {
           // Deleted: if path live, close as ghost with how="deleted"
           // Else (born before walked window) emit ghost with null birth
+          // At a merge commit, if the file is already dead (not in live), skip it
+          // - this is a "duplicate" deletion from the merged branch that was already handled
           const existing = live.get(path);
+          
+          if (isMerge && !existing) {
+            // At merge commit, file already dead: skip (was already handled on merged branch)
+            continue;
+          }
           
           if (existing) {
             // Close existing life

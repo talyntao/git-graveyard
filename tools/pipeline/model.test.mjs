@@ -634,3 +634,35 @@ test('buildGhosts - delete of file that was renamed -> ghost for new path', () =
   assert.strictEqual(ghost.lifespan_commits, 2); // index 0 to index 2
   assert.strictEqual(ghost.lifespan_days, 9);
 });
+test('buildGhosts - branch delete then merge yields exactly one ghost (no duplicate)', () => {
+  // A file deleted on a branch, then merged: diff-tree of the merge vs
+  // its first parent re-lists the same deletion (D). That second D is
+  // the SAME death surfacing again, not a new life — it must not create
+  // a second (null-birth) ghost. Regression: the validated prototype
+  // double-counts this edge (2 ghosts for one file); this implementation
+  // keeps exactly one. Verified end-to-end on a real repo 2026-11-29.
+  const records = [
+    { hash: 'a1', parents: [], author: 'Ada', email: 'ada@example.com', date: '2024-02-01T12:00:00+00:00', message: 'init' },
+    { hash: 'a2', parents: ['a1'], author: 'Bob', email: 'bob@example.com', date: '2024-02-03T12:00:00+00:00', message: 'delete doomed on side' },
+    { hash: 'a3', parents: ['a1'], author: 'Ada', email: 'ada@example.com', date: '2024-02-04T12:00:00+00:00', message: 'main work' },
+    { hash: 'a4', parents: ['a3', 'a2'], author: 'Bob', email: 'bob@example.com', date: '2024-02-05T12:00:00+00:00', message: 'merge side' }
+  ];
+
+  const nameStatusMap = new Map([
+    ['a1', [{ status: 'A', path: 'doomed.txt', newPath: null }]],
+    ['a2', [{ status: 'D', path: 'doomed.txt', newPath: null }]],
+    ['a3', [{ status: 'M', path: 'keep.txt', newPath: null }]],
+    // Merge fill-in (diff-tree first-parent -> merge) re-lists the deletion.
+    ['a4', [{ status: 'D', path: 'doomed.txt', newPath: null }]]
+  ]);
+
+  const result = buildGhosts(records, nameStatusMap);
+
+  assert.strictEqual(result.length, 1, 'exactly one ghost for one file life');
+  const ghost = result[0];
+  assert.strictEqual(ghost.path, 'doomed.txt');
+  assert.strictEqual(ghost.born_commit, 'a1');
+  assert.strictEqual(ghost.died_commit, 'a2', 'death is the branch commit, not the merge');
+  assert.strictEqual(ghost.lifespan_days, 2);
+  assert.strictEqual(ghost.how, 'deleted');
+});
