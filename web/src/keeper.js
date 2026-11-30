@@ -306,7 +306,7 @@ export function createKeeper(model) {
       });
 
       const top = sorted[0];
-      return { text: `${top[0]} changed ${fragment} most, with ${top[1]} commit${top[1] === 1 ? '' : 's'}.`, done: true };
+      return { text: `${top[0]} has changed ${fragment} in ${top[1]} commit${top[1] === 1 ? '' : 's'}.`, done: true };
     },
 
     'oldest-commit': () => {

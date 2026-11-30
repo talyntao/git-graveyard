@@ -374,3 +374,161 @@ test('Keeper: when-did-die with null-birth ghost', () => {
   assert(ans.includes('birth is lost'), `answer should say birth is lost, got: ${ans}`);
   assert(!ans.match(/lived \d+ days/), `answer should not mention lifespan for null-birth, got: ${ans}`);
 });
+
+// === Task 3: Activity intents ===
+
+// Extended mini model for activity tests
+const activityTombstones = [
+  {
+    hash: 'aaa111',
+    short: 'aaa111',
+    author: 'Ada Grave',
+    date: '2024-01-01T10:00:00Z',
+    message: 'add auth module',
+    files: [{ path: 'src/auth.ts', status: 'A' }],
+  },
+  {
+    hash: 'bbb222',
+    short: 'bbb222',
+    author: 'Ada Grave',
+    date: '2024-01-02T10:00:00Z',
+    message: 'modify auth module',
+    files: [{ path: 'src/auth.ts', status: 'M' }],
+  },
+  {
+    hash: 'ccc333',
+    short: 'ccc333',
+    author: 'Bob Tomb',
+    date: '2024-01-03T10:00:00Z',
+    message: 'modify auth module',
+    files: [{ path: 'src/auth.ts', status: 'M' }],
+  },
+  {
+    hash: 'ddd444',
+    short: 'ddd444',
+    author: 'Bob Tomb',
+    date: '2024-01-04T10:00:00Z',
+    message: 'add utils',
+    files: [{ path: 'src/utils.ts', status: 'A' }],
+  },
+  {
+    hash: 'eee555',
+    short: 'eee555',
+    author: 'Cara Coder',
+    date: '2024-01-05T10:00:00Z',
+    message: 'add main',
+    files: [{ path: 'src/main.ts', status: 'A' }],
+  },
+];
+
+test('Keeper: who-changed-most fragment touched by two authors resolves to true top author', () => {
+  const model = makeMiniModel(activityTombstones, []);
+  const keeper = createKeeper(model);
+  const ans = keeper.answer('Who changed src/auth.ts most?');
+
+  assert(ans.includes('Ada Grave'), `answer should name top author, got: ${ans}`);
+  assert(ans.includes('2'), `answer should mention correct count (2), got: ${ans}`);
+});
+
+test('Keeper: who-changed-most tie breaks alphabetically', () => {
+  const tiedTombstones = [
+    {
+      hash: 'aaa111',
+      short: 'aaa111',
+      author: 'Bob Tomb',
+      date: '2024-01-01T10:00:00Z',
+      message: 'add auth module',
+      files: [{ path: 'src/auth.ts', status: 'A' }],
+    },
+    {
+      hash: 'bbb222',
+      short: 'bbb222',
+      author: 'Ada Grave',
+      date: '2024-01-02T10:00:00Z',
+      message: 'modify auth module',
+      files: [{ path: 'src/auth.ts', status: 'M' }],
+    },
+  ];
+  const model = makeMiniModel(tiedTombstones, []);
+  const keeper = createKeeper(model);
+  const ans = keeper.answer('Who changed src/auth.ts most?');
+
+  // Ada Grave < Bob Tomb alphabetically, so Ada should win the tie
+  assert(ans.includes('Ada Grave'), `answer should name alphabetical winner, got: ${ans}`);
+  assert(ans.includes('1'), `answer should mention count (1), got: ${ans}`);
+});
+
+test('Keeper: who-changed-most fragment matching nothing returns no-record answer', () => {
+  const model = makeMiniModel(activityTombstones, []);
+  const keeper = createKeeper(model);
+  const ans = keeper.answer('Who changed nonexistent/file.py most?');
+
+  // Case-insensitive check for "no stone records that name"
+  assert(ans.toLowerCase().includes('no stone records that name'), `answer should state no record, got: ${ans}`);
+  assert(!ans.includes('Ada Grave'), `no-record answer should not name any author, got: ${ans}`);
+  assert(!ans.includes('Bob Tomb'), `no-record answer should not name any author, got: ${ans}`);
+});
+
+test('Keeper: who-changed-most with case-insensitive fragment match', () => {
+  const model = makeMiniModel(activityTombstones, []);
+  const keeper = createKeeper(model);
+  const ans = keeper.answer('Who changed SRC/AUTH.TS most?');
+
+  assert(ans.includes('Ada Grave'), `answer should match case-insensitively, got: ${ans}`);
+  assert(ans.includes('2'), `answer should count correctly with case-insensitive match, got: ${ans}`);
+});
+
+test('Keeper: who-changed-most with path fragment (substring match)', () => {
+  const model = makeMiniModel(activityTombstones, []);
+  const keeper = createKeeper(model);
+  const ans = keeper.answer('Who changed auth most?');
+
+  // Should match src/auth.ts via substring
+  assert(ans.includes('Ada Grave'), `answer should match substring fragment, got: ${ans}`);
+  assert(ans.includes('2'), `answer should count correctly for fragment, got: ${ans}`);
+});
+
+test('Keeper: most-active-author returns author with most tombstones', () => {
+  const model = makeMiniModel(activityTombstones, []);
+  const keeper = createKeeper(model);
+  const ans = keeper.answer('Who committed the most?');
+
+  // Ada has 2 commits, Bob has 2, Cara has 1
+  // Ada < Bob alphabetically, so Ada should win
+  assert(ans.includes('Ada Grave'), `answer should name top author, got: ${ans}`);
+  assert(ans.includes('2'), `answer should mention correct count, got: ${ans}`);
+});
+
+test('Keeper: most-active-author tie breaks alphabetically', () => {
+  const tiedModel = makeMiniModel([
+    {
+      hash: 'bbb222',
+      short: 'bbb222',
+      author: 'Bob Tomb',
+      date: '2024-01-01T10:00:00Z',
+      message: 'add auth',
+      files: [],
+    },
+    {
+      hash: 'aaa111',
+      short: 'aaa111',
+      author: 'Ada Grave',
+      date: '2024-01-02T10:00:00Z',
+      message: 'add auth',
+      files: [],
+    },
+  ], []);
+  const keeper = createKeeper(tiedModel);
+  const ans = keeper.answer('Who has the most commits?');
+
+  assert(ans.includes('Ada Grave'), `answer should name alphabetical winner, got: ${ans}`);
+  assert(ans.includes('1'), `answer should mention count, got: ${ans}`);
+});
+
+test('Keeper: most-active-author with empty tombstones returns appropriate message', () => {
+  const model = makeMiniModel([], []);
+  const keeper = createKeeper(model);
+  const ans = keeper.answer('Who committed the most?');
+
+  assert(ans.includes('This yard is empty'), `empty model should return empty-yard answer, got: ${ans}`);
+});
