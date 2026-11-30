@@ -551,10 +551,139 @@ function paintStone(ctx, tombstone, model, x, y) {
 }
 
 /**
+ * Build path edges from the model for testing and rendering
+ * Returns an array of {from: {x, y, hash}, to: {x, y, hash}} covering
+ * exactly the parent links present in the model (skip parents not in the model).
+ * @param {Object} model - graveyard model with tombstones array
+ * @returns {Array<{from: {x: number, y: number, hash: string}, to: {x: number, y: number, hash: string}}>}
+ */
+export function buildPathEdges(model) {
+  const edges = [];
+  const stoneMap = new Map();
+  
+  // Build hash -> stone map for O(1) lookup
+  for (const stone of model.tombstones || []) {
+    stoneMap.set(stone.hash, stone);
+  }
+  
+  // For each tombstone, add edges to its present parents
+  for (const stone of model.tombstones || []) {
+    for (const parentHash of stone.parents || []) {
+      const parent = stoneMap.get(parentHash);
+      if (parent) {
+        edges.push({
+          from: { x: parent.x, y: parent.y, hash: parent.hash },
+          to: { x: stone.x, y: stone.y, hash: stone.hash }
+        });
+      }
+    }
+  }
+  
+  return edges;
+}
+
+/**
+ * Compute perpendicular offset for a path curve
+ * Deterministic based on the two hashes
+ * @param {string} fromHash - parent hash
+ * @param {string} toHash - child hash
+ * @param {number} dx - x distance
+ * @param {number} dy - y distance
+ * @returns {number} perpendicular offset amount
+ */
+export function computeCurveOffset(fromHash, toHash, dx, dy) {
+  // Compute a stable offset from hash bytes
+  // Use first 8 chars of each hash to derive a value
+  let hashVal = 0;
+  for (let i = 0; i < Math.min(8, fromHash.length); i++) {
+    hashVal = (hashVal * 31 + fromHash.charCodeAt(i)) >>> 0;
+  }
+  for (let i = 0; i < Math.min(8, toHash.length); i++) {
+    hashVal = (hashVal * 31 + toHash.charCodeAt(i)) >>> 0;
+  }
+  
+  // Map to [-18, +18] for a gentle curve
+  return ((hashVal % 37) - 18) * 0.5;
+}
+
+/**
+ * Draw a dashed gravel path from parent to child
+ * @param {CanvasRenderingContext2D} ctx - canvas context
+ * @param {{x: number, y: number}} from - parent position
+ * @param {{x: number, y: number}} to - child position
+ */
+function drawPathEdge(ctx, from, to) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  
+  // Compute perpendicular offset for quadratic curve
+  const offset = computeCurveOffset(from.hash, to.hash, dx, dy);
+  
+  // Control point: midpoint with perpendicular offset
+  const cx = (from.x + to.x) / 2 - (dy ? -dy : dx) * 0.2 * (offset / 18);
+  const cy = (from.y + to.y) / 2 + (dx ? dx : dy) * 0.2 * (offset / 18);
+  
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y);
+  ctx.quadraticCurveTo(cx, cy, to.x, to.y);
+  
+  // Dashed gravel path: #685E4F, line width ~10, dash [14, 10]
+  ctx.strokeStyle = PALETTE.gravel;
+  ctx.lineWidth = 10;
+  ctx.lineCap = 'round';
+  ctx.setLineDash([14, 10]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+}
+
+/**
+ * Draw branch path labels near tip stones
+ * @param {CanvasRenderingContext2D} ctx - canvas context
+ * @param {Object} model - graveyard model with paths array
+ * @param {{camX: number, camY: number}} view - camera offset
+ */
+function drawBranchLabels(ctx, model, view) {
+  const { camX, camY } = view;
+  const stoneMap = new Map();
+  
+  // Build hash -> stone map
+  for (const stone of model.tombstones || []) {
+    stoneMap.set(stone.hash, stone);
+  }
+  
+  // For each path, draw label at the tip
+  for (const path of model.paths || []) {
+    const tipStone = stoneMap.get(path.tip);
+    if (!tipStone) continue;
+    
+    // Screen position
+    const screenX = tipStone.x - camX;
+    const screenY = tipStone.y - camY - 20; // Offset above stone
+    
+    // Draw branch name in bone text
+    ctx.fillStyle = PALETTE.bone;
+    ctx.font = '12px monospace, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    
+    // Draw branch name
+    ctx.fillText(path.name, screenX, screenY);
+    
+    // Draw branch-blue marker under text (short underline)
+    const textWidth = ctx.measureText(path.name).width;
+    const markerY = screenY + 2;
+    
+    ctx.fillStyle = PALETTE.branchBlue;
+    ctx.fillRect(screenX - textWidth / 2 - 4, markerY, textWidth + 8, 2);
+  }
+}
+
+/**
  * Paint the ground scene
  * - Sky band (#14182E) beyond map bounds
  * - Grass base (#3F4A3D) inside bounds
  * - Deterministic shadow patches (#1E2A24) based on grid hash
+ * - Branch paths (dashed gravel curves) BEFORE tombstones
+ * - Branch labels at tip stones
  * @param {CanvasRenderingContext2D} ctx - canvas context
  * @param {Object} model - graveyard model
  * @param {{camX: number, camY: number, width: number, height: number, time: number}} view - view parameters
@@ -639,7 +768,26 @@ export function paintScene(ctx, model, view) {
     }
   }
   
-  // Draw tombstones AFTER the ground
+  // Draw branch paths BEFORE tombstones (paths run under the stones)
+  const pathEdges = buildPathEdges(model);
+  for (const edge of pathEdges) {
+    // Convert to screen coordinates
+    const fromScreen = { x: edge.from.x - camX, y: edge.from.y - camY };
+    const toScreen = { x: edge.to.x - camX, y: edge.to.y - camY };
+    
+    // Only draw if either endpoint is within viewport (with padding)
+    if ((fromScreen.x >= -50 && fromScreen.x <= width + 50 &&
+         fromScreen.y >= -50 && fromScreen.y <= height + 50) ||
+        (toScreen.x >= -50 && toScreen.x <= width + 50 &&
+         toScreen.y >= -50 && toScreen.y <= height + 50)) {
+      drawPathEdge(ctx, fromScreen, toScreen);
+    }
+  }
+  
+  // Draw branch labels at tip stones (above stones)
+  drawBranchLabels(ctx, model, { camX, camY });
+  
+  // Draw tombstones AFTER the ground and paths
   // Tombstones are at model coordinates (x, y), need to convert to screen
   for (const stone of model.tombstones || []) {
     const screenX = stone.x - camX;

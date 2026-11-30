@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import { strictEqual, ok, deepEqual } from "node:assert";
 
-import { stoneHeightPx, pickStoneStyle, agingParams, PALETTE } from './render.js';
+import { stoneHeightPx, pickStoneStyle, agingParams, PALETTE, buildPathEdges, computeCurveOffset } from './render.js';
 
 // Test fixture model
 const fixtureModel = {
@@ -344,4 +344,111 @@ test('PALETTE contains required colors', () => {
   strictEqual(PALETTE.ghostGlow, '#6E9F81');
   strictEqual(PALETTE.mergePlum, '#893C73');
   strictEqual(PALETTE.branchBlue, '#467392');
+});
+
+// Test 7: buildPathEdges - branch paths
+test('buildPathEdges returns edges for parent links present in model', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 100, y: 200, parents: [] },
+      { hash: 'bbb', x: 150, y: 150, parents: ['aaa'] },
+      { hash: 'ccc', x: 200, y: 100, parents: ['bbb'] }
+    ]
+  };
+  
+  const edges = buildPathEdges(model);
+  
+  strictEqual(edges.length, 2, 'Should have 2 edges for 2 parent links');
+  
+  // First edge: aaa -> bbb
+  deepEqual(edges[0], {
+    from: { x: 100, y: 200, hash: 'aaa' },
+    to: { x: 150, y: 150, hash: 'bbb' }
+  });
+  
+  // Second edge: bbb -> ccc
+  deepEqual(edges[1], {
+    from: { x: 150, y: 150, hash: 'bbb' },
+    to: { x: 200, y: 100, hash: 'ccc' }
+  });
+});
+
+test('buildPathEdges skips parents not in the model', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 100, y: 200, parents: [] },
+      { hash: 'bbb', x: 150, y: 150, parents: ['aaa', 'missing'] }, // 'missing' not in model
+      { hash: 'ccc', x: 200, y: 100, parents: ['bbb'] }
+    ]
+  };
+  
+  const edges = buildPathEdges(model);
+  
+  strictEqual(edges.length, 2, 'Should skip parent not in model');
+  
+  // First edge: aaa -> bbb (missing parent is skipped)
+  deepEqual(edges[0], {
+    from: { x: 100, y: 200, hash: 'aaa' },
+    to: { x: 150, y: 150, hash: 'bbb' }
+  });
+  
+  // Second edge: bbb -> ccc
+  deepEqual(edges[1], {
+    from: { x: 150, y: 150, hash: 'bbb' },
+    to: { x: 200, y: 100, hash: 'ccc' }
+  });
+});
+
+test('buildPathEdges handles merge stone with two parents', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 100, y: 250, parents: [] },
+      { hash: 'bbb', x: 150, y: 200, parents: ['aaa'] },
+      { hash: 'ccc', x: 200, y: 200, parents: ['aaa'] },
+      { hash: 'ddd', x: 175, y: 150, parents: ['bbb', 'ccc'] } // merge
+    ]
+  };
+  
+  const edges = buildPathEdges(model);
+  
+  strictEqual(edges.length, 4, 'Merge stone should have 2 edges from its parents');
+  
+  // Edges should include: aaa->bbb, aaa->ccc, bbb->ddd, ccc->ddd
+  const edgeHashes = edges.map(e => `${e.from.hash}->${e.to.hash}`);
+  ok(edgeHashes.includes('aaa->bbb'));
+  ok(edgeHashes.includes('aaa->ccc'));
+  ok(edgeHashes.includes('bbb->ddd'));
+  ok(edgeHashes.includes('ccc->ddd'));
+});
+
+test('buildPathEdges returns empty array for empty model', () => {
+  const model = { tombstones: [] };
+  const edges = buildPathEdges(model);
+  
+  deepEqual(edges, []);
+});
+
+test('buildPathEdges is deterministic - same input gives same output', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 100, y: 200, parents: [] },
+      { hash: 'bbb', x: 150, y: 150, parents: ['aaa'] }
+    ]
+  };
+  
+  const edges1 = buildPathEdges(model);
+  const edges2 = buildPathEdges(model);
+  
+  deepEqual(edges1, edges2, 'Same model should produce same edges');
+});
+
+test('computeCurveOffset is deterministic from hashes', () => {
+  const fromHash = 'aaa';
+  const toHash = 'bbb';
+  
+  const offset1 = computeCurveOffset(fromHash, toHash, 50, 50);
+  const offset2 = computeCurveOffset(fromHash, toHash, 50, 50);
+  
+  strictEqual(offset1, offset2, 'Same hashes should produce same offset');
+  ok(offset1 >= -18 && offset1 <= 18, 'Offset should be in expected range');
 });
