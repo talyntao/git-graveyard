@@ -2,6 +2,7 @@
 import { mapBounds, clampCamera, worldToScreen, screenToWorld } from './walk.js';
 import { paintScene, PALETTE, lanternPosition } from './render.js';
 import { createKeeper } from './keeper.js';
+import { buildStoneCard, buildGhostCard, renderCard } from './detail.js';
 
 // State
 let state = {
@@ -12,6 +13,7 @@ let state = {
   hoverGhost: null,
   selectedGhost: null,
   litStones: new Set(), // stones whose detail cards have been opened
+  litLanes: new Set(),  // lanes whose stones have been revealed
   replay: {
     enabled: false,
     step: -1, // -1 = live mode
@@ -50,6 +52,7 @@ let view = {
   hoverGhost: null,
   selectedGhost: null,
   litStones: new Set(),
+  litLanes: new Set(),
   replayStep: -1
 };
 
@@ -346,16 +349,20 @@ function onClick(e) {
     state.selectedStone = hit.stone;
     state.selectedGhost = null;
     
-    // Mark as lit (restore color)
+    // Mark as lit (restore color) - add to litStones and litLanes
     state.litStones.add(hit.stone.hash);
+    if (hit.stone.lane != null) {
+      state.litLanes = state.litLanes || new Set();
+      state.litLanes.add(hit.stone.lane);
+    }
     
-    // Show detail card
+    // Show detail card using detail.js
     showStoneDetail(hit.stone);
   } else if (hit.ghost) {
     state.selectedGhost = hit.ghost;
     state.selectedStone = null;
     
-    // Show ghost detail
+    // Show ghost detail using detail.js
     showGhostDetail(hit.ghost);
   } else {
     state.selectedStone = null;
@@ -371,43 +378,10 @@ function showStoneDetail(stone) {
   hideError();
   
   detailPanel.hidden = false;
-  detailContent.innerHTML = buildStoneDetailHTML(stone);
-}
-
-// Build stone detail HTML
-function buildStoneDetailHTML(stone) {
-  const commitDate = stone.date ? stone.date.slice(0, 10) : 'unknown';
-  const parents = stone.parents || [];
-  const parentStr = parents.length > 0 
-    ? parents.map(p => p.slice(0, 7)).join(', ') 
-    : 'none';
   
-  let epitaph = `Here lies <strong>${escapeHtml(stone.message)}</strong>`;
-  if (stone.message.toLowerCase().startsWith('revert')) {
-    epitaph = `<strong>Back from the dead</strong>`;
-  } else if (stone.parent_count === 0) {
-    epitaph = `<strong>The founding burial</strong>`;
-  } else if (stone.is_merge) {
-    epitaph = `<strong>United in matrimony</strong>`;
-  }
-  
-  let filesHtml = '';
-  if (stone.files && stone.files.length > 0) {
-    filesHtml = '<h3>Autopsy report</h3><ul>';
-    for (const f of stone.files) {
-      filesHtml += `<li>${escapeHtml(f.path)}: ${f.status} (${f.insertions || 0}+ ${f.deletions || 0}-)</li>`;
-    }
-    filesHtml += '</ul>';
-  }
-  
-  return `
-    <h3>${epitaph}</h3>
-    <p><strong>Born:</strong> ${commitDate}</p>
-    <p><strong>Survived by:</strong> ${escapeHtml(stone.author)}</p>
-    <p><strong>Family plot:</strong> ${parentStr}</p>
-    ${filesHtml}
-    <p><em>Hash: ${stone.hash}</em></p>
-  `;
+  // Build card object and render
+  const card = buildStoneCard(stone, state.model);
+  renderCard(detailPanel, card);
 }
 
 // Show ghost detail
@@ -416,36 +390,10 @@ function showGhostDetail(ghost) {
   hideError();
   
   detailPanel.hidden = false;
-  detailContent.innerHTML = buildGhostDetailHTML(ghost);
-}
-
-// Build ghost detail HTML
-function buildGhostDetailHTML(ghost) {
-  const deathDate = ghost.died_date ? ghost.died_date.slice(0, 10) : 'unknown';
-  const burier = ghost.died_by || 'unknown';
   
-  let bornHtml = '';
-  if (ghost.born_date) {
-    bornHtml = `<p><strong>Born:</strong> ${ghost.born_date.slice(0, 10)}</p>`;
-  } else {
-    bornHtml = `<p><strong>Born:</strong> birth lost to time</p>`;
-  }
-  
-  let lifespanHtml = '';
-  if (ghost.lifespan_days != null) {
-    lifespanHtml = `<p><strong>Lifespan:</strong> ${ghost.lifespan_days} day${ghost.lifespan_days === 1 ? '' : 's'}</p>`;
-  } else {
-    lifespanHtml = `<p><strong>Lifespan:</strong> unknown</p>`;
-  }
-  
-  return `
-    <h3><strong>Ghost of ${escapeHtml(ghost.path)}</strong></h3>
-    ${bornHtml}
-    <p><strong>Died:</strong> ${deathDate}</p>
-    <p><strong>Buried by:</strong> ${escapeHtml(burier)}</p>
-    ${lifespanHtml}
-    <p><em>Hash: ${ghost.died_commit || 'unknown'}</em></p>
-  `;
+  // Build card object and render
+  const card = buildGhostCard(ghost, state.model);
+  renderCard(detailPanel, card);
 }
 
 // Escape HTML to prevent XSS
@@ -533,6 +481,7 @@ function animate(timestamp) {
   view.hoverGhost = state.hoverGhost;
   view.selectedGhost = state.selectedGhost;
   view.litStones = state.litStones;
+  view.litLanes = state.litLanes || new Set();
   view.replayStep = state.replay.step;
   
   // Paint scene

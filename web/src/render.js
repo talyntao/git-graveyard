@@ -638,7 +638,7 @@ export function mistOffset(timeMs) {
  * @param {Object} model - graveyard model
  * @param {number} x - screen X position
  * @param {number} y - screen Y position (base)
- * @param {{camX: number, camY: number, selectedHash: string, hoverHash: string}} view - view with camera and selection info
+ * @param {{camX: number, camY: number, selectedHash: string, hoverHash: string, litLanes: Set, litStones: Set}} view - view with camera and selection info
  */
 function paintStone(ctx, tombstone, model, x, y, view) {
   const width = 40;
@@ -651,9 +651,13 @@ function paintStone(ctx, tombstone, model, x, y, view) {
   const laneTint = LANE_TINTS[lane % LANE_TINTS.length] || PALETTE.grassMid;
   
   // Apply lane tint to stone colors
-  const stoneMidTinted = desaturate(PALETTE.stoneMid, aging.desat * 0.5);
-  const stoneShadowTinted = desaturate(PALETTE.stoneShadow, aging.desat);
-  const stoneHighlightTinted = desaturate(PALETTE.stoneHighlight, aging.desat);
+  // Check if lane is lit; if not, add extra desaturation (0.45)
+  const laneLit = view.litLanes && view.litLanes.has(lane);
+  const laneDesat = laneLit ? 0 : 0.45;
+  
+  const stoneMidTinted = desaturate(PALETTE.stoneMid, aging.desat * 0.5 + laneDesat);
+  const stoneShadowTinted = desaturate(PALETTE.stoneShadow, aging.desat + laneDesat);
+  const stoneHighlightTinted = desaturate(PALETTE.stoneHighlight, aging.desat + laneDesat);
   
   // Compute distance from lantern for value layering
   const lantern = lanternPosition(view, model);
@@ -708,6 +712,18 @@ function paintStone(ctx, tombstone, model, x, y, view) {
   // Merge accent if applicable
   if (tombstone.is_merge) {
     drawMergeAccent(ctx, width, height);
+  }
+  
+  // Draw candle flame dot if this stone is in litStones
+  if (view.litStones && view.litStones.has(tombstone.hash)) {
+    ctx.save();
+    ctx.translate(0, 0); // Base of the stone
+    ctx.fillStyle = PALETTE.candleAmber;
+    // Draw a tiny amber candle flame dot (radius ~3)
+    ctx.beginPath();
+    ctx.arc(0, 2, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
   
   ctx.restore();
