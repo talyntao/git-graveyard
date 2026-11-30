@@ -1,0 +1,347 @@
+import { test } from "node:test";
+import { strictEqual, ok, deepEqual } from "node:assert";
+
+import { stoneHeightPx, pickStoneStyle, agingParams, PALETTE } from './render.js';
+
+// Test fixture model
+const fixtureModel = {
+  meta: {
+    repo: "/test",
+    commit_count: 12,
+    branches: ["main", "feature"]
+  },
+  tombstones: []
+};
+
+// Create tombstones for testing (12 total, topo order: oldest first)
+for (let i = 0; i < 12; i++) {
+  fixtureModel.tombstones.push({
+    hash: `testhash${i.toString().padStart(16, '0')}`,
+    short: `hash${i}`,
+    parents: i > 0 ? [fixtureModel.tombstones[i-1].hash] : [],
+    parent_count: i > 0 ? 1 : 0,
+    is_merge: false,
+    author: `Author ${i}`,
+    email: `author${i}@example.com`,
+    date: `2024-01-${(i+1).toString().padStart(2, '0')}T12:00:00+00:00`,
+    message: `Commit ${i}`,
+    files_changed: 1,
+    files: [],
+    insertions: (i + 1) * 10,
+    deletions: i * 5,
+    lane: i % 3,
+    x: 100 + i * 20,
+    y: 200 - i * 30
+  });
+}
+
+// Helper to find tombstone by hash
+function findStone(model, hash) {
+  return model.tombstones.find(t => t.hash === hash);
+}
+
+// Test 1: Determinism - same inputs should produce same outputs
+test('stoneHeightPx is deterministic', () => {
+  const stone = { insertions: 100, deletions: 50 };
+  const h1 = stoneHeightPx(stone);
+  const h2 = stoneHeightPx(stone);
+  strictEqual(h1, h2, 'Same stone should produce same height');
+});
+
+test('pickStoneStyle is deterministic', () => {
+  const stone = fixtureModel.tombstones[0];
+  const style1 = pickStoneStyle(stone, fixtureModel);
+  const style2 = pickStoneStyle(stone, fixtureModel);
+  strictEqual(style1, style2, 'Same stone should produce same style');
+});
+
+test('agingParams is deterministic', () => {
+  const stone = fixtureModel.tombstones[0];
+  const aging1 = agingParams(stone, fixtureModel);
+  const aging2 = agingParams(stone, fixtureModel);
+  deepEqual(aging1, aging2, 'Same stone should produce same aging params');
+});
+
+// Test 2: Height monotonic in commit size and within bounds [18, 64]
+test('stoneHeightPx is monotonic in commit size', () => {
+  // Create stones with increasing total size
+  const stone1 = { insertions: 10, deletions: 10 };   // size=20
+  const stone2 = { insertions: 50, deletions: 50 };   // size=100
+  const stone3 = { insertions: 200, deletions: 200 }; // size=400
+  
+  const h1 = stoneHeightPx(stone1);
+  const h2 = stoneHeightPx(stone2);
+  const h3 = stoneHeightPx(stone3);
+  
+  ok(h2 >= h1, 'Larger commit size should produce equal or greater height');
+  ok(h3 >= h2, 'Larger commit size should produce equal or greater height');
+});
+
+test('stoneHeightPx minimum is 18', () => {
+  const emptyStone = { insertions: 0, deletions: 0 };
+  const h = stoneHeightPx(emptyStone);
+  strictEqual(h, 18, 'Empty stone should have minimum height of 18');
+});
+
+test('stoneHeightPx maximum is capped at 64', () => {
+  const largeStone = { insertions: 10000, deletions: 10000 };
+  const h = stoneHeightPx(largeStone);
+  strictEqual(h, 64, 'Large stone should be capped at 64');
+});
+
+test('stoneHeightPx is within [18, 64] for all cases', () => {
+  const testCases = [
+    { insertions: 0, deletions: 0 },
+    { insertions: 1, deletions: 0 },
+    { insertions: 0, deletions: 1 },
+    { insertions: 50, deletions: 50 },
+    { insertions: 100, deletions: 200 },
+    { insertions: 1000, deletions: 500 },
+    { insertions: 5000, deletions: 5000 },
+  ];
+  
+  for (const tc of testCases) {
+    const h = stoneHeightPx(tc);
+    ok(h >= 18 && h <= 64, `Height ${h} should be in [18, 64] for size ${tc.insertions + tc.deletions}`);
+  }
+});
+
+// Test 3: Era bands respected
+test('pickStoneStyle returns correct band for first third (index < n/3)', () => {
+  const model = {
+    meta: { commit_count: 9 },
+    tombstones: []
+  };
+  
+  // Create 9 tombstones
+  for (let i = 0; i < 9; i++) {
+    model.tombstones.push({
+      hash: `hash${i.toString().padStart(16, '0')}`,
+      short: `hash${i}`,
+      parents: [],
+      parent_count: 0,
+      is_merge: false,
+      author: `Author ${i}`,
+      email: `author${i}@example.com`,
+      date: `2024-01-${(i+1).toString().padStart(2, '0')}T12:00:00+00:00`,
+      message: `Commit ${i}`,
+      files_changed: 1,
+      files: [],
+      insertions: 10,
+      deletions: 0,
+      lane: 0,
+      x: 100,
+      y: 100
+    });
+  }
+  
+  // First third: indices 0, 1, 2 (ratio 0, 1/9, 2/9 < 1/3)
+  const firstThird = [0, 1, 2];
+  const oldStyles = ['gothic', 'obelisk', 'cross'];
+  
+  for (const idx of firstThird) {
+    const stone = model.tombstones[idx];
+    const style = pickStoneStyle(stone, model);
+    ok(oldStyles.includes(style), `Index ${idx} (ratio ${idx/model.tombstones.length}) should be in old band, got ${style}`);
+  }
+});
+
+test('pickStoneStyle returns correct band for middle third (n/3 <= index < 2n/3)', () => {
+  const model = {
+    meta: { commit_count: 9 },
+    tombstones: []
+  };
+  
+  // Create 9 tombstones
+  for (let i = 0; i < 9; i++) {
+    model.tombstones.push({
+      hash: `hash${i.toString().padStart(16, '0')}`,
+      short: `hash${i}`,
+      parents: [],
+      parent_count: 0,
+      is_merge: false,
+      author: `Author ${i}`,
+      email: `author${i}@example.com`,
+      date: `2024-01-${(i+1).toString().padStart(2, '0')}T12:00:00+00:00`,
+      message: `Commit ${i}`,
+      files_changed: 1,
+      files: [],
+      insertions: 10,
+      deletions: 0,
+      lane: 0,
+      x: 100,
+      y: 100
+    });
+  }
+  
+  // Middle third: indices 3, 4, 5 (ratio 1/3, 4/9, 5/9)
+  const middleThird = [3, 4, 5];
+  const middleStyles = ['rounded', 'square'];
+  
+  for (const idx of middleThird) {
+    const stone = model.tombstones[idx];
+    const style = pickStoneStyle(stone, model);
+    ok(middleStyles.includes(style), `Index ${idx} (ratio ${idx/model.tombstones.length}) should be in middle band, got ${style}`);
+  }
+});
+
+test('pickStoneStyle returns correct band for last third (index >= 2n/3)', () => {
+  const model = {
+    meta: { commit_count: 9 },
+    tombstones: []
+  };
+  
+  // Create 9 tombstones
+  for (let i = 0; i < 9; i++) {
+    model.tombstones.push({
+      hash: `hash${i.toString().padStart(16, '0')}`,
+      short: `hash${i}`,
+      parents: [],
+      parent_count: 0,
+      is_merge: false,
+      author: `Author ${i}`,
+      email: `author${i}@example.com`,
+      date: `2024-01-${(i+1).toString().padStart(2, '0')}T12:00:00+00:00`,
+      message: `Commit ${i}`,
+      files_changed: 1,
+      files: [],
+      insertions: 10,
+      deletions: 0,
+      lane: 0,
+      x: 100,
+      y: 100
+    });
+  }
+  
+  // Last third: indices 6, 7, 8 (ratio 2/3, 7/9, 8/9 >= 2/3)
+  const lastThird = [6, 7, 8];
+  const newStyles = ['square', 'wooden', 'rounded'];
+  
+  for (const idx of lastThird) {
+    const stone = model.tombstones[idx];
+    const style = pickStoneStyle(stone, model);
+    ok(newStyles.includes(style), `Index ${idx} (ratio ${idx/model.tombstones.length}) should be in new band, got ${style}`);
+  }
+});
+
+test('agingParams neglect is 0 for newest stone', () => {
+  const model = {
+    meta: { commit_count: 3 },
+    tombstones: [
+      { hash: '0000000000000000000000000000000000000000', date: '2024-01-01T12:00:00+00:00' },
+      { hash: '0000000000000000000000000000000000000001', date: '2024-01-02T12:00:00+00:00' },
+      { hash: '0000000000000000000000000000000000000002', date: '2024-01-03T12:00:00+00:00' }  // newest
+    ]
+  };
+  
+  const newest = model.tombstones[2];
+  const aging = agingParams(newest, model);
+  
+  // neglect is 0, so moss/chips/crack/desat should all be 0
+  strictEqual(aging.moss, 0, 'Newest stone should have moss 0');
+  strictEqual(aging.chips, 0, 'Newest stone should have chips 0');
+  strictEqual(aging.crack, 0, 'Newest stone should have crack 0');
+  strictEqual(aging.desat, 0, 'Newest stone should have desat 0');
+  
+  // Tilt has a base factor of 0.3 even when neglect=0, so it's non-zero
+  // but within [-8, +8]
+  ok(aging.tiltDeg >= -8 && aging.tiltDeg <= 8, 'Tilt should be in [-8, +8]');
+});
+
+test('agingParams neglect is maximal for oldest stone', () => {
+  // Use a hash with non-zero bytes at all positions to ensure moss/chips/crack > 0
+  const model = {
+    meta: { commit_count: 3 },
+    tombstones: [
+      { hash: '1111111111111111111111111111111111111111', date: '2024-01-01T12:00:00+00:00' },  // oldest
+      { hash: '0000000000000000000000000000000000000001', date: '2024-01-02T12:00:00+00:00' },
+      { hash: '0000000000000000000000000000000000000002', date: '2024-01-03T12:00:00+00:00' }
+    ]
+  };
+  
+  const oldest = model.tombstones[0];
+  const aging = agingParams(oldest, model);
+  
+  // neglect should be 1 for oldest
+  // tilt should be at maximum (scale 0.3 + 0.7 * 1 = 1.0)
+  ok(aging.tiltDeg !== 0, 'Oldest stone should have non-zero tilt');
+  ok(aging.moss > 0, 'Oldest stone should have moss > 0');
+  ok(aging.chips > 0, 'Oldest stone should have chips > 0');
+  ok(aging.crack > 0, 'Oldest stone should have crack > 0');
+  strictEqual(aging.desat, 0.6, 'Oldest stone should have desat 0.6');
+});
+
+test('agingParams with single commit has neglect 0', () => {
+  const model = {
+    meta: { commit_count: 1 },
+    tombstones: [
+      { hash: '0000000000000000000000000000000000000000', date: '2024-01-01T12:00:00+00:00' }
+    ]
+  };
+  
+  const stone = model.tombstones[0];
+  const aging = agingParams(stone, model);
+  
+  // With single commit, newest === oldest, so neglect=0
+  // tilt has base factor 0.3, so it's non-zero
+  ok(aging.tiltDeg !== 0, 'Single commit has tilt with base factor');
+  strictEqual(aging.desat, 0, 'Single commit should have desat 0');
+});
+
+test('agingParams with same dates has neglect 0', () => {
+  const model = {
+    meta: { commit_count: 3 },
+    tombstones: [
+      { hash: '0000000000000000000000000000000000000000', date: '2024-01-01T12:00:00+00:00' },
+      { hash: '0000000000000000000000000000000000000001', date: '2024-01-01T12:00:00+00:00' },
+      { hash: '0000000000000000000000000000000000000002', date: '2024-01-01T12:00:00+00:00' }
+    ]
+  };
+  
+  const stone = model.tombstones[0];
+  const aging = agingParams(stone, model);
+  
+  // With same dates, newest === oldest, so neglect=0
+  // tilt has base factor 0.3, so it's non-zero
+  ok(aging.tiltDeg !== 0, 'Same dates has tilt with base factor');
+  strictEqual(aging.desat, 0, 'Same dates should result in desat 0');
+});
+
+// Test 5: Era band picking is deterministic from hash
+test('pickStoneStyle picks deterministically from band', () => {
+  const model = {
+    meta: { commit_count: 3 },
+    tombstones: [
+      { hash: '0000000000000000000000000000000000000000', date: '2024-01-01T12:00:00+00:00' },
+      { hash: '1111111111111111111111111111111111111111', date: '2024-01-02T12:00:00+00:00' },
+      { hash: '2222222222222222222222222222222222222222', date: '2024-01-03T12:00:00+00:00' }
+    ]
+  };
+  
+  // All three are in first third (index 0, 1, 2 with n=3, ratios 0, 1/3, 2/3)
+  // First third has 3 styles: gothic, obelisk, cross
+  // index 0: ratio = 0, pick = hashSum % 3
+  const stone0 = model.tombstones[0];
+  const style0 = pickStoneStyle(stone0, model);
+  
+  // The picking should be deterministic - same hash always gives same style
+  const style0Again = pickStoneStyle(stone0, model);
+  strictEqual(style0, style0Again, 'Same hash should give same style');
+});
+
+// Test 6: Palette constants are correct (DESIGN.md §6)
+test('PALETTE contains required colors', () => {
+  strictEqual(PALETTE.sky, '#14182E');
+  strictEqual(PALETTE.grassMid, '#3F4A3D');
+  strictEqual(PALETTE.shadow, '#1E2A24');
+  strictEqual(PALETTE.gravel, '#685E4F');
+  strictEqual(PALETTE.stoneMid, '#8A9B98');
+  strictEqual(PALETTE.stoneShadow, '#2B2E30');
+  strictEqual(PALETTE.stoneHighlight, '#D4DCD9');
+  strictEqual(PALETTE.bone, '#F2E1C7');
+  strictEqual(PALETTE.lanternOrange, '#FF7A00');
+  strictEqual(PALETTE.candleAmber, '#B3661D');
+  strictEqual(PALETTE.ghostGlow, '#6E9F81');
+  strictEqual(PALETTE.mergePlum, '#893C73');
+  strictEqual(PALETTE.branchBlue, '#467392');
+});

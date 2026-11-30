@@ -10,7 +10,7 @@ const PALETTE = {
   grassMid: '#3F4A3D', // ground
   shadow: '#1E2A24',   // deep shadow patches
   gravel: '#685E4F',   // branch paths
-  stone: '#8A9B98',    // tombstone mid
+  stoneMid: '#8A9B98',    // tombstone mid
   stoneShadow: '#2B2E30', // tombstone shadow
   stoneHighlight: '#D4DCD9', // tombstone highlight
   bone: '#F2E1C7',     // text
@@ -20,6 +20,17 @@ const PALETTE = {
   mergePlum: '#893C73', // merge commits
   branchBlue: '#467392' // branch paths
 };
+
+// LANE_TINTS: muted rotation derived from the palette family
+// stone/grass/blue/plum family
+const LANE_TINTS = [
+  PALETTE.grassMid,     // lane 0: grass
+  PALETTE.branchBlue,   // lane 1: branch blue
+  PALETTE.mergePlum,    // lane 2: plum
+  '#5D6D7E',            // lane 3: gray-green
+  '#634A38',            // lane 4: gravel brown
+  '#7A6A7F',            // lane 5: muted plum
+];
 
 /**
  * Compute deterministic deep-shadow patch positions
@@ -37,6 +48,506 @@ function hasShadowPatch(gridX, gridY, cellSize = 64) {
   h = (h ^ (h >> 13)) >>> 0;
   // Use low 8 bits for a 1-in-4 chance of shadow
   return (h & 3) === 0;
+}
+
+/**
+ * Compute stone height based on commit size (insertions + deletions)
+ * Monotonic in commit size, minimum 18, capped at 64.
+ * Shape: clamp(18 + 2.2 * sqrt(ins + del), 18, 64)
+ * @param {Object} tombstone - tombstone object with insertions and deletions
+ * @returns {number} height in pixels, range [18, 64]
+ */
+export function stoneHeightPx(tombstone) {
+  const size = (tombstone.insertions ?? 0) + (tombstone.deletions ?? 0);
+  const raw = 18 + 2.2 * Math.sqrt(size);
+  return Math.max(18, Math.min(64, Math.floor(raw)));
+}
+
+/**
+ * Pick stone style based on era band (topo index tertile)
+ * - First third (i/n < 1/3): {gothic, obelisk, cross}
+ * - Middle third (1/3 <= i/n < 2/3): {rounded, square}
+ * - Last third (i/n >= 2/3): {square, wooden, rounded}
+ * Pick within band deterministically from hash char code sum mod band size.
+ * @param {Object} tombstone - tombstone object
+ * @param {Object} model - graveyard model with tombstones array
+ * @returns {string} one of: "gothic", "obelisk", "cross", "rounded", "square", "wooden"
+ */
+export function pickStoneStyle(tombstone, model) {
+  const tombstones = model.tombstones || [];
+  const n = tombstones.length;
+  if (n === 0) return 'square'; // fallback
+  
+  // Find tombstone index in topo order
+  const idx = tombstones.findIndex(t => t.hash === tombstone.hash);
+  if (idx === -1) return 'square'; // fallback
+  
+  const ratio = idx / n;
+  let styles;
+  
+  if (ratio < 1/3) {
+    styles = ['gothic', 'obelisk', 'cross'];
+  } else if (ratio < 2/3) {
+    styles = ['rounded', 'square'];
+  } else {
+    styles = ['square', 'wooden', 'rounded'];
+  }
+  
+  // Deterministic pick from hash char code sum mod band size
+  let hashSum = 0;
+  for (let i = 0; i < tombstone.hash.length; i++) {
+    hashSum += tombstone.hash.charCodeAt(i);
+  }
+  const pick = hashSum % styles.length;
+  return styles[pick];
+}
+
+/**
+ * Compute aging parameters for a tombstone
+ * @param {Object} tombstone - tombstone object with date
+ * @param {Object} model - graveyard model with tombstones array
+ * @returns {{ tiltDeg: number, moss: number, chips: number, crack: number, desat: number }}
+ *   - tiltDeg: -8..+8 degrees derived from hash, scaled by neglect
+ *   - moss: probability (0..1) for moss patches, scaled by neglect
+ *   - chips: probability (0..1) for corner chips, scaled by neglect
+ *   - crack: probability (0..1) for crack line, scaled by neglect
+ *   - desat: 0..0.6, neglect * 0.6
+ */
+export function agingParams(tombstone, model) {
+  const tombstones = model.tombstones || [];
+  if (tombstones.length === 0) {
+    return { tiltDeg: 0, moss: 0, chips: 0, crack: 0, desat: 0 };
+  }
+  
+  // Find newest and oldest dates
+  let newestDate = null;
+  let oldestDate = null;
+  
+  for (const stone of tombstones) {
+    const date = new Date(stone.date);
+    if (!newestDate || date > newestDate) newestDate = date;
+    if (!oldestDate || date < oldestDate) oldestDate = date;
+  }
+  
+  // Compute neglect: (newest - this) / (newest - oldest)
+  // 0 for newest stone, 1 for oldest
+  const thisDate = new Date(tombstone.date);
+  let neglect = 0;
+  
+  if (newestDate && oldestDate && newestDate !== oldestDate) {
+    neglect = (newestDate - thisDate) / (newestDate - oldestDate);
+  }
+  
+  // Clamp to [0, 1]
+  neglect = Math.max(0, Math.min(1, neglect));
+  
+  // Tilt: derive from hash, scale by (0.3 + 0.7 * neglect)
+  // Sum of first 4 hex chars, map to [-8, +8]
+  let hashVal = 0;
+  for (let i = 0; i < Math.min(4, tombstone.hash.length); i++) {
+    hashVal += tombstone.hash.charCodeAt(i);
+  }
+  const tiltBase = ((hashVal % 17) - 8); // [-8, +8]
+  const tiltDeg = tiltBase * (0.3 + 0.7 * neglect);
+  
+  // Probabilities: derived from hash bytes, scaled by neglect
+  // Byte 0-3: moss, Byte 4-7: chips, Byte 8-11: crack
+  let moss = 0;
+  let chips = 0;
+  let crack = 0;
+  
+  if (tombstone.hash.length >= 4) {
+    const mossByte = parseInt(tombstone.hash.slice(0, 2), 16);
+    moss = (mossByte / 255) * neglect;
+  }
+  if (tombstone.hash.length >= 8) {
+    const chipsByte = parseInt(tombstone.hash.slice(4, 6), 16);
+    chips = (chipsByte / 255) * neglect;
+  }
+  if (tombstone.hash.length >= 12) {
+    const crackByte = parseInt(tombstone.hash.slice(8, 10), 16);
+    crack = (crackByte / 255) * neglect;
+  }
+  
+  const desat = neglect * 0.6;
+  
+  return { tiltDeg, moss, chips, crack, desat };
+}
+
+/**
+ * Path builders for the six stone silhouette types
+ * Each draws a path relative to a (width, height) footprint,
+ * with the base at y=0 and body rising upward (negative y).
+ * All paths are closed for filling.
+ */
+
+/**
+ * Rounded slab: wide, rounded corners, flat top
+ */
+function drawRoundedSlab(ctx, width, height) {
+  const r = Math.min(width, height) / 4;
+  ctx.roundRect(-width/2, -height, width, height, r);
+}
+
+/**
+ * Square slab: rectangular with sharp corners
+ */
+function drawSquareSlab(ctx, width, height) {
+  ctx.rect(-width/2, -height, width, height);
+}
+
+/**
+ * Gothic point: narrow base, pointed top
+ */
+function drawGothicPoint(ctx, width, height) {
+  const baseW = width;
+  const topW = width * 0.4;
+  const splitH = height * 0.7;
+  
+  ctx.beginPath();
+  ctx.moveTo(-baseW/2, 0);           // bottom-left
+  ctx.lineTo(baseW/2, 0);            // bottom-right
+  ctx.lineTo(topW/2, -splitH);       // shoulder-right
+  ctx.lineTo(0, -height);            // tip
+  ctx.lineTo(-topW/2, -splitH);      // shoulder-left
+  ctx.closePath();
+}
+
+/**
+ * Cross: Latin cross shape with vertical and horizontal bars
+ */
+function drawCross(ctx, width, height) {
+  const crossW = width * 0.4;
+  const barY = height * 0.65;
+  const barH = height * 0.15;
+  
+  ctx.beginPath();
+  // Vertical stem
+  ctx.rect(-width/6, -height, width/3, height);
+  // Horizontal bar
+  ctx.rect(-crossW/2, -barY - barH/2, crossW, barH);
+  ctx.closePath();
+}
+
+/**
+ * Obelisk: tapered pyramid with pointed top
+ */
+function drawObelisk(ctx, width, height) {
+  const topW = width * 0.3;
+  const splitH = height * 0.85;
+  
+  ctx.beginPath();
+  ctx.moveTo(-width/2, 0);           // bottom-left
+  ctx.lineTo(width/2, 0);            // bottom-right
+  ctx.lineTo(topW/2, -splitH);       // shoulder-right
+  ctx.lineTo(0, -height);            // tip
+  ctx.lineTo(-topW/2, -splitH);      // shoulder-left
+  ctx.closePath();
+}
+
+/**
+ * Wooden marker: simple upright plank with pointed top
+ */
+function drawWoodenMarker(ctx, width, height) {
+  const topW = width * 0.3;
+  const splitH = height * 0.8;
+  
+  ctx.beginPath();
+  ctx.moveTo(-width/2, 0);           // bottom-left
+  ctx.lineTo(width/2, 0);            // bottom-right
+  ctx.lineTo(width/4, -splitH);      // shoulder-right
+  ctx.lineTo(0, -height);            // tip
+  ctx.lineTo(-width/4, -splitH);     // shoulder-left
+  ctx.closePath();
+}
+
+/**
+ * Get path builder function by style name
+ * @param {string} style - one of the six style names
+ * @returns {Function} - function(ctx, width, height)
+ */
+function getPathBuilder(style) {
+  switch (style) {
+    case 'rounded': return drawRoundedSlab;
+    case 'square': return drawSquareSlab;
+    case 'gothic': return drawGothicPoint;
+    case 'cross': return drawCross;
+    case 'obelisk': return drawObelisk;
+    case 'wooden': return drawWoodenMarker;
+    default: return drawSquareSlab;
+  }
+}
+
+/**
+ * Apply aging transform: rotation, moss patches, chips, crack, desaturation
+ * @param {Object} params - aging parameters
+ * @param {number} width - stone width
+ * @param {number} height - stone height
+ * @returns {{ transform: string, fillStyle: string, outline: boolean }}
+ */
+function applyAging(ctx, params, width, height) {
+  const { tiltDeg, moss, chips, crack, desat } = params;
+  
+  // Apply rotation (tilt) around the base center
+  // Rotate around bottom center: translate to (-width/2, 0), rotate, translate back
+  ctx.transform(1, 0, Math.tan((tiltDeg * Math.PI / 180) * 0.3), 1, -width/2 * (1 - Math.cos(tiltDeg * Math.PI / 180)), 0);
+  
+  // Desaturation: mix stone colors toward gray
+  // We'll handle this at the fill stage by adjusting the fill color
+  return { desat };
+}
+
+/**
+ * Draw moss patches at the base
+ */
+function drawMoss(ctx, width, height, mossAmount) {
+  if (mossAmount <= 0) return;
+  
+  ctx.fillStyle = PALETTE.grassMid;
+  const patchCount = Math.floor(mossAmount * 4) + 1;
+  
+  for (let i = 0; i < patchCount; i++) {
+    const x = -width/2 + (i * width / patchCount) + (width / patchCount) * 0.2;
+    const w = width / patchCount * 0.6;
+    const h = height * 0.15 * mossAmount;
+    
+    ctx.beginPath();
+    ctx.ellipse(x, 0, w/2, h, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+/**
+ * Draw corner chips
+ */
+function drawChips(ctx, width, height, chipsAmount) {
+  if (chipsAmount <= 0) return;
+  
+  ctx.fillStyle = PALETTE.shadow;
+  const chipCount = Math.floor(chipsAmount * 3);
+  
+  for (let i = 0; i < chipCount; i++) {
+    const corner = i % 4;
+    const size = (width + height) / 20 * chipsAmount;
+    const offset = (width + height) / 15;
+    
+    ctx.beginPath();
+    if (corner === 0) { // bottom-left
+      ctx.moveTo(-width/2, -offset);
+      ctx.lineTo(-width/2 + size, 0);
+      ctx.lineTo(-width/2, 0);
+    } else if (corner === 1) { // bottom-right
+      ctx.moveTo(width/2 - size, 0);
+      ctx.lineTo(width/2, -offset);
+      ctx.lineTo(width/2, 0);
+    } else if (corner === 2) { // top-left
+      ctx.moveTo(-width/2, -height + offset);
+      ctx.lineTo(-width/2 + size, -height);
+      ctx.lineTo(-width/2, -height);
+    } else { // top-right
+      ctx.moveTo(width/2 - size, -height);
+      ctx.lineTo(width/2, -height + offset);
+      ctx.lineTo(width/2, -height);
+    }
+    ctx.fill();
+  }
+}
+
+/**
+ * Draw a crack polyline - deterministic based on hash
+ */
+function drawCrack(ctx, width, height, crackAmount, tombstone) {
+  if (crackAmount <= 0) return;
+  
+  ctx.strokeStyle = PALETTE.shadow;
+  ctx.lineWidth = 1;
+  
+  ctx.beginPath();
+  ctx.moveTo(0, -height * 0.2);
+  
+  const segments = 5 + Math.floor(crackAmount * 5);
+  let x = 0;
+  let y = -height * 0.2;
+  
+  // Deterministic pseudo-random from hash bytes
+  let hashIdx = 12; // Start after crack-related bytes
+  for (let i = 1; i <= segments; i++) {
+    let byteVal = 0;
+    if (hashIdx + 1 < tombstone.hash.length) {
+      byteVal = parseInt(tombstone.hash.slice(hashIdx, hashIdx + 2), 16);
+      hashIdx += 2;
+    } else {
+      // Wrap around if needed
+      hashIdx = 12;
+      byteVal = parseInt(tombstone.hash.slice(hashIdx, hashIdx + 2), 16);
+      hashIdx += 2;
+    }
+    const randomX = (byteVal / 255 - 0.5) * width * 0.3;
+    x += randomX;
+    y -= height / segments;
+    ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+/**
+ * Draw author initials as stroke marks
+ * First letters of first and last name parts, max 2 glyphs
+ * Centered on the stone
+ */
+function drawAuthorInitials(ctx, tombstone, width, height) {
+  const author = tombstone.author || '';
+  const parts = author.split(/\s+/);
+  
+  if (parts.length === 0) return;
+  
+  // Get first letter of first part and last part (if different)
+  let initials = parts[0][0] || '';
+  if (parts.length > 1 && parts[0] !== parts[parts.length - 1]) {
+    initials += parts[parts.length - 1][0] || '';
+  }
+  
+  if (!initials) return;
+  
+  ctx.fillStyle = PALETTE.bone;
+  ctx.font = `bold ${Math.min(width, height) * 0.25}px monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  
+  // Slight offset upward from center
+  ctx.fillText(initials, 0, -height * 0.15);
+}
+
+/**
+ * Merge accent: small plum finial on top
+ */
+function drawMergeAccent(ctx, width, height) {
+  ctx.fillStyle = PALETTE.mergePlum;
+  
+  // Draw a small diamond/finial at the top center
+  const size = Math.min(width, height) * 0.2;
+  const y = -height - size * 0.5;
+  
+  ctx.beginPath();
+  ctx.moveTo(0, y);
+  ctx.lineTo(size/2, y + size/2);
+  ctx.lineTo(0, y + size);
+  ctx.lineTo(-size/2, y + size/2);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * Apply lane tint to stone colors
+ * @param {Object} baseColor - original color string
+ * @param {number} lane - lane index
+ * @param {number} desat - desaturation factor
+ * @returns {string} tinted color
+ */
+function applyLaneTint(baseColor, lane, desat) {
+  // Simple implementation: mix toward lane tint
+  // In a real implementation, we'd parse RGB and mix
+  // For now, return base - lane tint adds subtle color variation
+  return baseColor;
+}
+
+/**
+ * Apply desaturation to a color by mixing toward gray
+ * @param {string} color - CSS color string
+ * @param {number} amount - 0=none, 1=full gray
+ * @returns {string} desaturated color
+ */
+function desaturate(color, amount) {
+  if (amount <= 0) return color;
+  
+  // Parse hex to RGB
+  let r = 0, g = 0, b = 0;
+  if (color.length === 7) {
+    r = parseInt(color.slice(1, 3), 16);
+    g = parseInt(color.slice(3, 5), 16);
+    b = parseInt(color.slice(5, 7), 16);
+  } else if (color.length === 4) {
+    r = parseInt(color[1] + color[1], 16);
+    g = parseInt(color[2] + color[2], 16);
+    b = parseInt(color[3] + color[3], 16);
+  }
+  
+  // Mix toward gray (average of RGB)
+  const gray = (r + g + b) / 3;
+  r = Math.round(r + (gray - r) * amount);
+  g = Math.round(g + (gray - g) * amount);
+  b = Math.round(b + (gray - b) * amount);
+  
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+/**
+ * Paint a single tombstone
+ * @param {CanvasRenderingContext2D} ctx - canvas context
+ * @param {Object} tombstone - tombstone object
+ * @param {Object} model - graveyard model
+ * @param {number} x - screen X position
+ * @param {number} y - screen Y position (base)
+ */
+function paintStone(ctx, tombstone, model, x, y) {
+  const width = 40;
+  const height = stoneHeightPx(tombstone);
+  const style = pickStoneStyle(tombstone, model);
+  const aging = agingParams(tombstone, model);
+  const lane = tombstone.lane ?? 0;
+  
+  // Get lane tint and apply
+  const laneTint = LANE_TINTS[lane % LANE_TINTS.length] || PALETTE.grassMid;
+  
+  // Apply lane tint to stone colors
+  const stoneMidTinted = desaturate(PALETTE.stoneMid, aging.desat * 0.5);
+  const stoneShadowTinted = desaturate(PALETTE.stoneShadow, aging.desat);
+  const stoneHighlightTinted = desaturate(PALETTE.stoneHighlight, aging.desat);
+  
+  ctx.save();
+  
+  // Translate to stone position
+  ctx.translate(x, y);
+  
+  // Apply rotation (tilt) around base center
+  // Use a slight tilt factor for visual effect
+  const tiltRad = (aging.tiltDeg * Math.PI) / 180;
+  ctx.transform(1, 0, Math.sin(tiltRad) * 0.5, 1, 0, 0);
+  
+  // Get path builder
+  const drawPath = getPathBuilder(style);
+  
+  // Draw stone body with shadow and highlight layers
+  // Base shadow layer
+  ctx.fillStyle = stoneShadowTinted;
+  ctx.beginPath();
+  drawPath(ctx, width, height);
+  ctx.fill();
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = PALETTE.shadow;
+  ctx.stroke();
+  
+  // Highlight overlay for 3D effect (top-left)
+  ctx.fillStyle = stoneHighlightTinted;
+  ctx.beginPath();
+  drawPath(ctx, width * 0.85, height * 0.85);
+  ctx.translate(width * 0.05, -height * 0.05);
+  ctx.fill();
+  
+  // Apply aging
+  drawMoss(ctx, width, height, aging.moss);
+  drawChips(ctx, width, height, aging.chips);
+  drawCrack(ctx, width, height, aging.crack, tombstone);
+  
+  // Draw author initials
+  drawAuthorInitials(ctx, tombstone, width, height);
+  
+  // Merge accent if applicable
+  if (tombstone.is_merge) {
+    drawMergeAccent(ctx, width, height);
+  }
+  
+  ctx.restore();
 }
 
 /**
@@ -127,7 +638,20 @@ export function paintScene(ctx, model, view) {
       }
     }
   }
+  
+  // Draw tombstones AFTER the ground
+  // Tombstones are at model coordinates (x, y), need to convert to screen
+  for (const stone of model.tombstones || []) {
+    const screenX = stone.x - camX;
+    const screenY = stone.y - camY;
+    
+    // Only draw if within viewport (with padding)
+    if (screenX >= -50 && screenX <= width + 50 &&
+        screenY >= -50 && screenY <= height + 50) {
+      paintStone(ctx, stone, model, screenX, screenY);
+    }
+  }
 }
 
 // Export palette for tests
-export { PALETTE };
+export { PALETTE, LANE_TINTS };
