@@ -1,6 +1,6 @@
 // Main entry point - boot, state, input, loop
 import { mapBounds, clampCamera, worldToScreen, screenToWorld } from './walk.js';
-import { paintScene, PALETTE } from './render.js';
+import { paintScene, PALETTE, lanternPosition } from './render.js';
 import { createKeeper } from './keeper.js';
 
 // State
@@ -45,13 +45,16 @@ let view = {
   width: 0,
   height: 0,
   time: 0,
-  hoverStone: null,
-  selectedStone: null,
+  hoverHash: null,
+  selectedHash: null,
   hoverGhost: null,
   selectedGhost: null,
   litStones: new Set(),
   replayStep: -1
 };
+
+// Track pointer position for hover detection
+let pointerPosition = { x: 0, y: 0 };
 
 // Load dataset JSON
 async function loadDataset(path) {
@@ -266,13 +269,12 @@ function onWheel(e) {
   state.camera = clampCamera(state.camera, bounds, view.width, view.height);
 }
 
-// Hit testing
+// Hit testing - find nearest tombstone within 45 world units
 function hitTest(x, y) {
   if (!state.model) return null;
   
   const worldPos = screenToWorld({ x, y }, state.camera);
-  const stoneRadius = 30;
-  const ghostRadius = 20;
+  const hoverRadius = 45; // 45 world units as per Task 5
   
   let nearestStone = null;
   let nearestStoneDist = Infinity;
@@ -280,27 +282,29 @@ function hitTest(x, y) {
   let nearestGhost = null;
   let nearestGhostDist = Infinity;
   
-  // Check stones first (stones win overlaps)
+  // Check stones first (stones win overlaps) within hoverRadius
   for (const stone of state.model.tombstones || []) {
     const dx = worldPos.x - stone.x;
     const dy = worldPos.y - stone.y;
     const dist = Math.sqrt(dx * dx + dy * dy);
     
-    if (dist < stoneRadius && dist < nearestStoneDist) {
+    if (dist < hoverRadius && dist < nearestStoneDist) {
       nearestStoneDist = dist;
       nearestStone = stone;
     }
   }
   
-  // Check ghosts
-  for (const ghost of state.model.ghosts || []) {
-    const dx = worldPos.x - ghost.x;
-    const dy = worldPos.y - ghost.y;
-    const dist = Math.sqrt(dx * dx + dy * dy);
-    
-    if (dist < ghostRadius && dist < nearestGhostDist) {
-      nearestGhostDist = dist;
-      nearestGhost = ghost;
+  // Check ghosts (only if no stone is within range)
+  if (!nearestStone) {
+    for (const ghost of state.model.ghosts || []) {
+      const dx = worldPos.x - ghost.x;
+      const dy = worldPos.y - ghost.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      
+      if (dist < hoverRadius && dist < nearestGhostDist) {
+        nearestGhostDist = dist;
+        nearestGhost = ghost;
+      }
     }
   }
   
@@ -311,8 +315,21 @@ function updateHoverState(screenX, screenY) {
   if (!state.model) return;
   
   const hit = hitTest(screenX, screenY);
+  
+  // Update hoverHash with stone hash (or null if none)
+  if (hit.stone) {
+    view.hoverHash = hit.stone.hash;
+  } else if (hit.ghost) {
+    view.hoverHash = null; // Ghosts don't have hoverHash, only stones do
+  } else {
+    view.hoverHash = null;
+  }
+  
   view.hoverStone = hit.stone;
   view.hoverGhost = hit.ghost;
+  
+  // Store pointer position for lantern calculation
+  pointerPosition = { x: screenX, y: screenY };
 }
 
 // Click handling
@@ -343,6 +360,7 @@ function onClick(e) {
   } else {
     state.selectedStone = null;
     state.selectedGhost = null;
+    view.hoverHash = null; // Clear hover hash on click outside
     hideDetailPanel();
   }
 }
@@ -508,6 +526,8 @@ function animate(timestamp) {
   // Update view with current camera and hover
   view.camX = state.camera.x;
   view.camY = state.camera.y;
+  view.hoverHash = view.hoverHash || null;
+  view.selectedHash = state.selectedStone ? state.selectedStone.hash : null;
   view.hoverStone = state.hoverStone;
   view.selectedStone = state.selectedStone;
   view.hoverGhost = state.hoverGhost;

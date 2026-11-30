@@ -279,25 +279,6 @@ function getPathBuilder(style) {
 }
 
 /**
- * Apply aging transform: rotation, moss patches, chips, crack, desaturation
- * @param {Object} params - aging parameters
- * @param {number} width - stone width
- * @param {number} height - stone height
- * @returns {{ transform: string, fillStyle: string, outline: boolean }}
- */
-function applyAging(ctx, params, width, height) {
-  const { tiltDeg, moss, chips, crack, desat } = params;
-  
-  // Apply rotation (tilt) around the base center
-  // Rotate around bottom center: translate to (-width/2, 0), rotate, translate back
-  ctx.transform(1, 0, Math.tan((tiltDeg * Math.PI / 180) * 0.3), 1, -width/2 * (1 - Math.cos(tiltDeg * Math.PI / 180)), 0);
-  
-  // Desaturation: mix stone colors toward gray
-  // We'll handle this at the fill stage by adjusting the fill color
-  return { desat };
-}
-
-/**
  * Draw moss patches at the base
  */
 function drawMoss(ctx, width, height, mossAmount) {
@@ -482,14 +463,184 @@ function desaturate(color, amount) {
 }
 
 /**
- * Paint a single tombstone
+ * Mix a color toward the sky color #14182E by a darkness factor
+ * @param {string} color - source color (hex)
+ * @param {number} darkness - darkness factor in [0, 1]
+ * @returns {string} mixed color (hex)
+ */
+function mixColor(color, darkness) {
+  if (darkness <= 0) return color;
+  if (darkness >= 1) return '#14182E';
+  
+  // Parse hex to RGB
+  let r = 0, g = 0, b = 0;
+  if (color.length === 7) {
+    r = parseInt(color.slice(1, 3), 16);
+    g = parseInt(color.slice(3, 5), 16);
+    b = parseInt(color.slice(5, 7), 16);
+  } else if (color.length === 4) {
+    r = parseInt(color[1] + color[1], 16);
+    g = parseInt(color[2] + color[2], 16);
+    b = parseInt(color[3] + color[3], 16);
+  }
+  
+  // Sky color #14182E
+  const skyR = 20, skyG = 24, skyB = 46;
+  
+  // Mix toward sky
+  r = Math.round(r + (skyR - r) * darkness);
+  g = Math.round(g + (skyG - g) * darkness);
+  b = Math.round(b + (skyB - b) * darkness);
+  
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+/**
+ * Create a radial gradient for light pools
+ * @param {CanvasRenderingContext2D} ctx - canvas context
+ * @param {number} centerX - center X
+ * @param {number} centerY - center Y
+ * @param {number} radius - max radius
+ * @param {string} coreColor - core color
+ * @param {number} coreAlpha - core alpha (0-1)
+ * @returns {CanvasGradient} - radial gradient
+ */
+function createRadialGradient(ctx, centerX, centerY, radius, coreColor, coreAlpha = 0.6) {
+  const gradient = ctx.createRadialGradient(centerX, centerY, 0, centerX, centerY, radius);
+  
+  // Parse core color to get RGB
+  let r = 0, g = 0, b = 0;
+  if (coreColor.length === 7) {
+    r = parseInt(coreColor.slice(1, 3), 16);
+    g = parseInt(coreColor.slice(3, 5), 16);
+    b = parseInt(coreColor.slice(5, 7), 16);
+  }
+  
+  // Core at low alpha
+  gradient.addColorStop(0, `rgba(${r}, ${g}, ${b}, ${coreAlpha})`);
+  // Fade to transparent at edge
+  gradient.addColorStop(1, `rgba(${r}, ${g}, ${b}, 0)`);
+  
+  return gradient;
+}
+
+/**
+ * Create a pre-rendered offscreen tile for the mist layer
+ * Draws a few soft white/bone blobs at very low alpha, positioned so they wrap seamlessly
+ * @param {number} width - tile width (256)
+ * @param {number} height - tile height (256)
+ * @returns {HTMLCanvasElement} - offscreen canvas
+ */
+function createMistTile(width = 256, height = 256) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  
+  // Fill with fully transparent
+  ctx.fillStyle = 'rgba(255, 255, 255, 0)';
+  ctx.fillRect(0, 0, width, height);
+  
+  // Draw a few soft bone/white blobs at very low alpha
+  // These should be positioned so they look continuous across tile boundaries
+  const blobCount = 5;
+  for (let i = 0; i < blobCount; i++) {
+    const x = Math.random() * width;
+    const y = Math.random() * height;
+    const radius = 30 + Math.random() * 40;
+    
+    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    gradient.addColorStop(0, 'rgba(242, 225, 199, 0.08)'); // bone #F2E1C7 at low alpha
+    gradient.addColorStop(1, 'rgba(242, 225, 199, 0)');
+    
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  
+  return canvas;
+}
+
+// Cache for mist tile (created lazily)
+let mistTileCache = null;
+
+/**
+ * Get or create the mist tile
+ * @returns {HTMLCanvasElement} - pre-rendered mist tile
+ */
+function getMistTile() {
+  if (!mistTileCache) {
+    mistTileCache = createMistTile(256, 256);
+  }
+  return mistTileCache;
+}
+
+/**
+ * Compute lantern position
+ * If view.selectedHash matches a tombstone, return its (x, y).
+ * Otherwise, return the center of the map bounds.
+ * @param {{camX: number, camY: number}} view - view with camera
+ * @param {Object} model - graveyard model with tombstones array
+ * @returns {{x: number, y: number}} - lantern world coordinates
+ */
+export function lanternPosition(view, model) {
+  // If selectedHash is set and matches a tombstone, use that stone's position
+  if (view.selectedHash) {
+    const stone = (model.tombstones || []).find(t => t.hash === view.selectedHash);
+    if (stone) {
+      return { x: stone.x, y: stone.y };
+    }
+  }
+  
+  // Otherwise, center of the map bounds
+  const bounds = mapBounds(model);
+  return {
+    x: (bounds.minX + bounds.maxX) / 2,
+    y: (bounds.minY + bounds.maxY) / 2
+  };
+}
+
+/**
+ * Compute darkness factor based on distance from lantern
+ * 0 at distance <= 150, rising smoothly to max 0.45 at distance >= 700
+ * Clamped, monotonic.
+ * @param {number} distance - distance from lantern
+ * @returns {number} darkness factor in [0, 0.45]
+ */
+export function darknessFactor(distance) {
+  if (distance <= 150) return 0;
+  if (distance >= 700) return 0.45;
+  
+  // Smooth interpolation from 150 to 700
+  // factor = 0.45 * ((distance - 150) / (700 - 150))
+  const t = (distance - 150) / (700 - 150);
+  return 0.45 * t;
+}
+
+/**
+ * Compute mist offset for seamless drifting
+ * x = (timeMs * 0.006) % 256, y = (timeMs * 0.0021) % 256
+ * @param {number} timeMs - current time in milliseconds
+ * @returns {{x: number, y: number}} - mist offset
+ */
+export function mistOffset(timeMs) {
+  return {
+    x: (timeMs * 0.006) % 256,
+    y: (timeMs * 0.0021) % 256
+  };
+}
+
+/**
+ * Paint a single tombstone with light/darkness effects
  * @param {CanvasRenderingContext2D} ctx - canvas context
  * @param {Object} tombstone - tombstone object
  * @param {Object} model - graveyard model
  * @param {number} x - screen X position
  * @param {number} y - screen Y position (base)
+ * @param {{camX: number, camY: number, selectedHash: string, hoverHash: string}} view - view with camera and selection info
  */
-function paintStone(ctx, tombstone, model, x, y) {
+function paintStone(ctx, tombstone, model, x, y, view) {
   const width = 40;
   const height = stoneHeightPx(tombstone);
   const style = pickStoneStyle(tombstone, model);
@@ -503,6 +654,18 @@ function paintStone(ctx, tombstone, model, x, y) {
   const stoneMidTinted = desaturate(PALETTE.stoneMid, aging.desat * 0.5);
   const stoneShadowTinted = desaturate(PALETTE.stoneShadow, aging.desat);
   const stoneHighlightTinted = desaturate(PALETTE.stoneHighlight, aging.desat);
+  
+  // Compute distance from lantern for value layering
+  const lantern = lanternPosition(view, model);
+  const camX = view.camX;
+  const camY = view.camY;
+  const distance = Math.sqrt(Math.pow(x + camX - lantern.x, 2) + Math.pow(y + camY - lantern.y, 2));
+  const darkness = darknessFactor(distance);
+  
+  // Apply darkness/mixing for value layering
+  const stoneMidDark = mixColor(stoneMidTinted, darkness);
+  const stoneShadowDark = mixColor(stoneShadowTinted, darkness);
+  const stoneHighlightDark = mixColor(stoneHighlightTinted, darkness);
   
   ctx.save();
   
@@ -519,7 +682,7 @@ function paintStone(ctx, tombstone, model, x, y) {
   
   // Draw stone body with shadow and highlight layers
   // Base shadow layer
-  ctx.fillStyle = stoneShadowTinted;
+  ctx.fillStyle = stoneShadowDark;
   ctx.beginPath();
   drawPath(ctx, width, height);
   ctx.fill();
@@ -528,7 +691,7 @@ function paintStone(ctx, tombstone, model, x, y) {
   ctx.stroke();
   
   // Highlight overlay for 3D effect (top-left)
-  ctx.fillStyle = stoneHighlightTinted;
+  ctx.fillStyle = stoneHighlightDark;
   ctx.beginPath();
   drawPath(ctx, width * 0.85, height * 0.85);
   ctx.translate(width * 0.05, -height * 0.05);
@@ -548,6 +711,379 @@ function paintStone(ctx, tombstone, model, x, y) {
   }
   
   ctx.restore();
+}
+
+/**
+ * Paint ghosts with light/darkness effects
+ * @param {CanvasRenderingContext2D} ctx - canvas context
+ * @param {Object} model - graveyard model with ghosts array
+ * @param {{camX: number, camY: number, time: number, view: Object}} view - view parameters
+ */
+function paintGhosts(ctx, model, view) {
+  const { camX, camY, time = 0, view: fullView = {} } = view;
+  const ghosts = model.ghosts || [];
+  
+  // Extract selection info from full view
+  const { selectedHash, hoverHash } = fullView;
+  
+  for (const ghost of ghosts) {
+    const screenX = ghost.x - camX;
+    const screenY = ghost.y - camY;
+    
+    // Only draw if within viewport (with padding)
+    if (screenX >= -50 && screenX <= 50 + 1000 &&
+        screenY >= -50 && screenY <= 50 + 1000) {
+      // Compute distance from lantern for value layering
+      const lantern = lanternPosition(fullView, model);
+      const distance = Math.sqrt(Math.pow(screenX + camX - lantern.x, 2) + Math.pow(screenY + camY - lantern.y, 2));
+      const darkness = darknessFactor(distance);
+      
+      // Compute deterministic phase from died_commit hash
+      let hashSum = 0;
+      for (let i = 0; i < Math.min(8, ghost.died_commit.length); i++) {
+        hashSum += ghost.died_commit.charCodeAt(i);
+      }
+      const phase = (hashSum % 100) / 100; // 0.0 to 0.99
+      
+      const scale = ghostScale(ghost, model);
+      
+      // Paint ghost with darkness applied to body color
+      paintGhost(ctx, ghost, model, screenX, screenY, scale, time, phase, darkness);
+    }
+  }
+}
+
+/**
+ * Draw a bedsheet ghost with darkness effect on body color
+ * @param {CanvasRenderingContext2D} ctx - canvas context
+ * @param {Object} ghost - ghost object with x, y, died_commit, path
+ * @param {Object} model - graveyard model
+ * @param {number} x - screen X position
+ * @param {number} y - screen Y position
+ * @param {number} scale - scale factor from ghostScale
+ * @param {number} time - render time in ms
+ * @param {number} phase - deterministic phase from hash
+ * @param {number} darkness - darkness factor for value layering
+ */
+function paintGhost(ctx, ghost, model, x, y, scale, time, phase, darkness = 0) {
+  // Base size ~26 world units wide before scaling
+  const baseWidth = 26;
+  const width = baseWidth * scale;
+  const height = (baseWidth * 1.3) * scale; // ~34 units tall
+  
+  // Bob and drift calculations
+  // bobY = sin(time/900 + phase) * 3
+  // driftX = sin(time/1400 + phase * 2) * 2
+  const bobY = Math.sin(time / 900 + phase) * 3;
+  const driftX = Math.sin(time / 1400 + phase * 2) * 2;
+  
+  const drawX = x + driftX;
+  const drawY = y + bobY;
+  
+  // Save context for transforms
+  ctx.save();
+  ctx.translate(drawX, drawY);
+  
+  // Radial glow behind ghost in #6E9F81 at low alpha
+  const glowGradient = ctx.createRadialGradient(0, -height/2, 0, 0, -height/2, width * 0.8);
+  glowGradient.addColorStop(0, 'rgba(110, 159, 129, 0.3)');
+  glowGradient.addColorStop(1, 'rgba(110, 159, 129, 0)');
+  ctx.fillStyle = glowGradient;
+  ctx.beginPath();
+  ctx.arc(0, -height/2, width * 0.8, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Ghost body: dome (arc top) in near-white sage
+  // Mix of #D4DCD9 and ghost glow #6E9F81, then apply darkness
+  let bodyColor = '#9FB5AA'; // approx mix of #D4DCD9 and #6E9F81
+  if (darkness > 0) {
+    bodyColor = mixColor(bodyColor, darkness);
+  }
+  
+  ctx.fillStyle = bodyColor;
+  ctx.strokeStyle = '#6E9F81';
+  ctx.lineWidth = 1;
+  
+  // Dome body (arc top)
+  ctx.beginPath();
+  ctx.arc(0, -height/2, width/2, Math.PI, 0); // top dome
+  ctx.lineTo(width/2, height/2); // right side down
+  ctx.lineTo(-width/2, height/2); // bottom center
+  ctx.closePath();
+  ctx.fill();
+  
+  // Wavy hem at bottom (3-point wave)
+  ctx.beginPath();
+  ctx.moveTo(-width/2, height/2);
+  ctx.quadraticCurveTo(-width/4, height/2 + 3, 0, height/2);
+  ctx.quadraticCurveTo(width/4, height/2 + 3, width/2, height/2);
+  ctx.stroke();
+  
+  // Two big dark eyes (#2B2E30)
+  ctx.fillStyle = '#2B2E30';
+  const eyeY = -height/4;
+  const eyeOffset = width * 0.25;
+  const eyeSize = width * 0.12;
+  
+  // Left eye
+  ctx.beginPath();
+  ctx.ellipse(-eyeOffset, eyeY, eyeSize, eyeSize * 1.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Right eye
+  ctx.beginPath();
+  ctx.ellipse(eyeOffset, eyeY, eyeSize, eyeSize * 1.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  ctx.restore();
+}
+
+/**
+ * Paint the ground scene
+ * - Sky band (#14182E) beyond map bounds
+ * - Grass base (#3F4A3D) inside bounds
+ * - Deterministic shadow patches (#1E2A24) based on grid hash
+ * - Branch paths (dashed gravel curves) BEFORE tombstones
+ * - Branch labels at tip stones
+ * - Light pools AFTER stones and ghosts (with "lighter" composite)
+ * - Mist layer AFTER light pools
+ * @param {CanvasRenderingContext2D} ctx - canvas context
+ * @param {Object} model - graveyard model
+ * @param {{camX: number, camY: number, width: number, height: number, time: number, hoverHash: string, selectedHash: string}} view - view parameters
+ */
+export function paintScene(ctx, model, view) {
+  const { camX, camY, width, height, time = 0, hoverHash, selectedHash } = view;
+  const bounds = mapBounds(model);
+  
+  // Clear canvas with sky color
+  ctx.fillStyle = PALETTE.sky;
+  ctx.fillRect(0, 0, width, height);
+  
+  // Convert bounds to screen coordinates for clipping
+  const boundsScreenMin = {
+    x: bounds.minX - camX,
+    y: bounds.minY - camY
+  };
+  const boundsScreenMax = {
+    x: bounds.maxX - camX,
+    y: bounds.maxY - camY
+  };
+  
+  // Paint sky band beyond map bounds
+  // Left side
+  if (boundsScreenMin.x > 0) {
+    ctx.fillStyle = PALETTE.sky;
+    ctx.fillRect(0, 0, boundsScreenMin.x, height);
+  }
+  // Right side
+  if (boundsScreenMax.x < width) {
+    ctx.fillStyle = PALETTE.sky;
+    ctx.fillRect(boundsScreenMax.x, 0, width - boundsScreenMax.x, height);
+  }
+  // Top side
+  if (boundsScreenMin.y > 0) {
+    ctx.fillStyle = PALETTE.sky;
+    ctx.fillRect(0, 0, width, boundsScreenMin.y);
+  }
+  // Bottom side
+  if (boundsScreenMax.y < height) {
+    ctx.fillStyle = PALETTE.sky;
+    ctx.fillRect(0, boundsScreenMax.y, width, height - boundsScreenMax.y);
+  }
+  
+  // Paint grass base inside bounds
+  const grassX = Math.max(0, boundsScreenMin.x);
+  const grassY = Math.max(0, boundsScreenMin.y);
+  const grassW = Math.min(width, boundsScreenMax.x) - grassX;
+  const grassH = Math.min(height, boundsScreenMax.y) - grassY;
+  
+  if (grassW > 0 && grassH > 0) {
+    ctx.fillStyle = PALETTE.grassMid;
+    ctx.fillRect(grassX, grassY, grassW, grassH);
+    
+    // Paint deterministic shadow patches
+    const cellSize = 64;
+    const startX = Math.floor(boundsScreenMin.x / cellSize) * cellSize;
+    const startY = Math.floor(boundsScreenMin.y / cellSize) * cellSize;
+    const endX = boundsScreenMax.x;
+    const endY = boundsScreenMax.y;
+    
+    ctx.fillStyle = PALETTE.shadow;
+    
+    for (let gy = startY; gy < endY; gy += cellSize) {
+      for (let gx = startX; gx < endX; gx += cellSize) {
+        // Convert screen position to grid cell coordinates
+        const gridX = Math.floor(gx / cellSize);
+        const gridY = Math.floor(gy / cellSize);
+        
+        if (hasShadowPatch(gridX, gridY, cellSize)) {
+          // Only draw if within bounds
+          const cellX = Math.max(grassX, gx);
+          const cellY = Math.max(grassY, gy);
+          const cellW = Math.min(grassX + grassW, gx + cellSize) - cellX;
+          const cellH = Math.min(grassY + grassH, gy + cellSize) - cellY;
+          
+          if (cellW > 0 && cellH > 0) {
+            ctx.fillRect(cellX, cellY, cellW, cellH);
+          }
+        }
+      }
+    }
+  }
+  
+  // Draw branch paths BEFORE tombstones (paths run under the stones)
+  const pathEdges = buildPathEdges(model);
+  for (const edge of pathEdges) {
+    // Convert to screen coordinates
+    const fromScreen = { x: edge.from.x - camX, y: edge.from.y - camY };
+    const toScreen = { x: edge.to.x - camX, y: edge.to.y - camY };
+    
+    // Only draw if either endpoint is within viewport (with padding)
+    if ((fromScreen.x >= -50 && fromScreen.x <= width + 50 &&
+         fromScreen.y >= -50 && fromScreen.y <= height + 50) ||
+        (toScreen.x >= -50 && toScreen.x <= width + 50 &&
+         toScreen.y >= -50 && toScreen.y <= height + 50)) {
+      drawPathEdge(ctx, fromScreen, toScreen);
+    }
+  }
+  
+  // Draw branch labels at tip stones (above stones)
+  drawBranchLabels(ctx, model, { camX, camY });
+  
+  // Draw tombstones AFTER the ground and paths
+  // Tombstones are at model coordinates (x, y), need to convert to screen
+  for (const stone of model.tombstones || []) {
+    const screenX = stone.x - camX;
+    const screenY = stone.y - camY;
+    
+    // Only draw if within viewport (with padding)
+    if (screenX >= -50 && screenX <= width + 50 &&
+        screenY >= -50 && screenY <= height + 50) {
+      paintStone(ctx, stone, model, screenX, screenY, view);
+    }
+  }
+  
+  // Draw ghosts AFTER tombstones
+  paintGhosts(ctx, model, { camX, camY, time, view });
+  
+  // === LIGHT POOLS (painted AFTER stones and ghosts) ===
+  // Save context for composite operation
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter'; // or 'screen' for softer effect
+  
+  // Compute lantern position
+  const lantern = lanternPosition(view, model);
+  const lanternScreenX = lantern.x - camX;
+  const lanternScreenY = lantern.y - camY;
+  
+  // Lantern glow: radial gradient with #FF7A00 core at low alpha, radius ~190
+  const lanternGradient = createRadialGradient(ctx, lanternScreenX, lanternScreenY, 190, PALETTE.lanternOrange, 0.3);
+  ctx.fillStyle = lanternGradient;
+  ctx.beginPath();
+  ctx.arc(lanternScreenX, lanternScreenY, 190, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Candle glow on hover/selected stone
+  const hoverStone = (model.tombstones || []).find(t => t.hash === hoverHash);
+  const selectedStone = (model.tombstones || []).find(t => t.hash === selectedHash);
+  
+  // Draw candle glow on selected stone (if different from hover)
+  if (selectedStone && selectedStone !== hoverStone) {
+    const selScreenX = selectedStone.x - camX;
+    const selScreenY = selectedStone.y - camY;
+    const candleGradient = createRadialGradient(ctx, selScreenX, selScreenY, 70, PALETTE.candleAmber, 0.5);
+    ctx.fillStyle = candleGradient;
+    ctx.beginPath();
+    ctx.arc(selScreenX, selScreenY, 70, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  
+  // Draw candle glow on hover stone (if not already done as selected)
+  if (hoverStone) {
+    const hoverScreenX = hoverStone.x - camX;
+    const hoverScreenY = hoverStone.y - camY;
+    
+    // Don't draw if this is the selected stone (already handled above)
+    if (selectedStone !== hoverStone) {
+      const candleGradient = createRadialGradient(ctx, hoverScreenX, hoverScreenY, 70, PALETTE.candleAmber, 0.4);
+      ctx.fillStyle = candleGradient;
+      ctx.beginPath();
+      ctx.arc(hoverScreenX, hoverScreenY, 70, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  
+  ctx.restore();
+  
+  // === MIST LAYER (painted AFTER light pools) ===
+  // Get pre-rendered mist tile
+  const mistTile = getMistTile();
+  
+  // Compute mist offset
+  const offset = mistOffset(time);
+  
+  // Calculate visible world rect
+  const worldX = camX;
+  const worldY = camY;
+  const worldW = width;
+  const worldH = height;
+  
+  // Calculate how many tile copies we need to cover the visible area
+  // Account for the offset and the tile size
+  const tileW = 256;
+  const tileH = 256;
+  
+  // Determine starting grid position (negative to cover offset)
+  const startGridX = Math.floor((worldX - offset.x) / tileW) - 1;
+  const startGridY = Math.floor((worldY - offset.y) / tileH) - 1;
+  const endGridX = Math.ceil((worldX + worldW - offset.x) / tileW) + 1;
+  const endGridY = Math.ceil((worldY + worldH - offset.y) / tileH) + 1;
+  
+  // Paint tiled mist at low alpha
+  ctx.globalAlpha = 0.07; // Low alpha for subtle effect
+  ctx.globalCompositeOperation = 'source-over'; // Reset from lighter
+  
+  for (let gy = startGridY; gy < endGridY; gy++) {
+    for (let gx = startGridX; gx < endGridX; gx++) {
+      const tileX = gx * tileW + offset.x;
+      const tileY = gy * tileH + offset.y;
+      
+      // Draw this tile
+      ctx.drawImage(mistTile, tileX, tileY);
+    }
+  }
+  
+  ctx.globalAlpha = 1.0; // Reset
+}
+
+/**
+ * Compute ghost scale based on the dying commit's deletions for this path
+ * scale = clamp(0.7 + sqrt(deletions) / 10, 0.7, 1.6)
+ * @param {Object} ghost - ghost object with died_commit and path
+ * @param {Object} model - graveyard model with tombstones array
+ * @returns {number} scale factor in [0.7, 1.6]
+ */
+export function ghostScale(ghost, model) {
+  // Find the tombstone with hash === ghost.died_commit
+  const tombstone = (model.tombstones || []).find(t => t.hash === ghost.died_commit);
+  
+  if (!tombstone) {
+    return 1.0;
+  }
+  
+  // Find the files[] entry with path === ghost.path
+  const fileEntry = (tombstone.files || []).find(f => f.path === ghost.path);
+  
+  if (!fileEntry) {
+    return 1.0;
+  }
+  
+  // deletions is the number of deletions in that file's commit
+  const deletions = fileEntry.deletions || 0;
+  const rawScale = 0.7 + Math.sqrt(deletions) / 10;
+  
+  // Clamp to [0.7, 1.6]
+  return Math.max(0.7, Math.min(1.6, rawScale));
 }
 
 /**
@@ -674,275 +1210,6 @@ function drawBranchLabels(ctx, model, view) {
     
     ctx.fillStyle = PALETTE.branchBlue;
     ctx.fillRect(screenX - textWidth / 2 - 4, markerY, textWidth + 8, 2);
-  }
-}
-
-/**
- * Paint the ground scene
- * - Sky band (#14182E) beyond map bounds
- * - Grass base (#3F4A3D) inside bounds
- * - Deterministic shadow patches (#1E2A24) based on grid hash
- * - Branch paths (dashed gravel curves) BEFORE tombstones
- * - Branch labels at tip stones
- * @param {CanvasRenderingContext2D} ctx - canvas context
- * @param {Object} model - graveyard model
- * @param {{camX: number, camY: number, width: number, height: number, time: number}} view - view parameters
- */
-export function paintScene(ctx, model, view) {
-  const { camX, camY, width, height, time } = view;
-  const bounds = mapBounds(model);
-  
-  // Clear canvas with sky color
-  ctx.fillStyle = PALETTE.sky;
-  ctx.fillRect(0, 0, width, height);
-  
-  // Convert bounds to screen coordinates for clipping
-  const boundsScreenMin = {
-    x: bounds.minX - camX,
-    y: bounds.minY - camY
-  };
-  const boundsScreenMax = {
-    x: bounds.maxX - camX,
-    y: bounds.maxY - camY
-  };
-  
-  // Paint sky band beyond map bounds
-  // Left side
-  if (boundsScreenMin.x > 0) {
-    ctx.fillStyle = PALETTE.sky;
-    ctx.fillRect(0, 0, boundsScreenMin.x, height);
-  }
-  // Right side
-  if (boundsScreenMax.x < width) {
-    ctx.fillStyle = PALETTE.sky;
-    ctx.fillRect(boundsScreenMax.x, 0, width - boundsScreenMax.x, height);
-  }
-  // Top side
-  if (boundsScreenMin.y > 0) {
-    ctx.fillStyle = PALETTE.sky;
-    ctx.fillRect(0, 0, width, boundsScreenMin.y);
-  }
-  // Bottom side
-  if (boundsScreenMax.y < height) {
-    ctx.fillStyle = PALETTE.sky;
-    ctx.fillRect(0, boundsScreenMax.y, width, height - boundsScreenMax.y);
-  }
-  
-  // Paint grass base inside bounds
-  const grassX = Math.max(0, boundsScreenMin.x);
-  const grassY = Math.max(0, boundsScreenMin.y);
-  const grassW = Math.min(width, boundsScreenMax.x) - grassX;
-  const grassH = Math.min(height, boundsScreenMax.y) - grassY;
-  
-  if (grassW > 0 && grassH > 0) {
-    ctx.fillStyle = PALETTE.grassMid;
-    ctx.fillRect(grassX, grassY, grassW, grassH);
-    
-    // Paint deterministic shadow patches
-    const cellSize = 64;
-    const startX = Math.floor(boundsScreenMin.x / cellSize) * cellSize;
-    const startY = Math.floor(boundsScreenMin.y / cellSize) * cellSize;
-    const endX = boundsScreenMax.x;
-    const endY = boundsScreenMax.y;
-    
-    ctx.fillStyle = PALETTE.shadow;
-    
-    for (let gy = startY; gy < endY; gy += cellSize) {
-      for (let gx = startX; gx < endX; gx += cellSize) {
-        // Convert screen position to grid cell coordinates
-        const gridX = Math.floor(gx / cellSize);
-        const gridY = Math.floor(gy / cellSize);
-        
-        if (hasShadowPatch(gridX, gridY, cellSize)) {
-          // Only draw if within bounds
-          const cellX = Math.max(grassX, gx);
-          const cellY = Math.max(grassY, gy);
-          const cellW = Math.min(grassX + grassW, gx + cellSize) - cellX;
-          const cellH = Math.min(grassY + grassH, gy + cellSize) - cellY;
-          
-          if (cellW > 0 && cellH > 0) {
-            ctx.fillRect(cellX, cellY, cellW, cellH);
-          }
-        }
-      }
-    }
-  }
-  
-  // Draw branch paths BEFORE tombstones (paths run under the stones)
-  const pathEdges = buildPathEdges(model);
-  for (const edge of pathEdges) {
-    // Convert to screen coordinates
-    const fromScreen = { x: edge.from.x - camX, y: edge.from.y - camY };
-    const toScreen = { x: edge.to.x - camX, y: edge.to.y - camY };
-    
-    // Only draw if either endpoint is within viewport (with padding)
-    if ((fromScreen.x >= -50 && fromScreen.x <= width + 50 &&
-         fromScreen.y >= -50 && fromScreen.y <= height + 50) ||
-        (toScreen.x >= -50 && toScreen.x <= width + 50 &&
-         toScreen.y >= -50 && toScreen.y <= height + 50)) {
-      drawPathEdge(ctx, fromScreen, toScreen);
-    }
-  }
-  
-  // Draw branch labels at tip stones (above stones)
-  drawBranchLabels(ctx, model, { camX, camY });
-  
-  // Draw tombstones AFTER the ground and paths
-  // Tombstones are at model coordinates (x, y), need to convert to screen
-  for (const stone of model.tombstones || []) {
-    const screenX = stone.x - camX;
-    const screenY = stone.y - camY;
-    
-    // Only draw if within viewport (with padding)
-    if (screenX >= -50 && screenX <= width + 50 &&
-        screenY >= -50 && screenY <= height + 50) {
-      paintStone(ctx, stone, model, screenX, screenY);
-    }
-  }
-  
-  // Draw ghosts AFTER tombstones
-  paintGhosts(ctx, model, { camX, camY, time });
-}
-
-/**
- * Compute ghost scale based on the dying commit's deletions for this path
- * scale = clamp(0.7 + sqrt(deletions) / 10, 0.7, 1.6)
- * @param {Object} ghost - ghost object with died_commit and path
- * @param {Object} model - graveyard model with tombstones array
- * @returns {number} scale factor in [0.7, 1.6]
- */
-export function ghostScale(ghost, model) {
-  // Find the tombstone with hash === ghost.died_commit
-  const tombstone = (model.tombstones || []).find(t => t.hash === ghost.died_commit);
-  
-  if (!tombstone) {
-    return 1.0;
-  }
-  
-  // Find the files[] entry with path === ghost.path
-  const fileEntry = (tombstone.files || []).find(f => f.path === ghost.path);
-  
-  if (!fileEntry) {
-    return 1.0;
-  }
-  
-  // deletions is the number of deletions in that file's commit
-  const deletions = fileEntry.deletions || 0;
-  const rawScale = 0.7 + Math.sqrt(deletions) / 10;
-  
-  // Clamp to [0.7, 1.6]
-  return Math.max(0.7, Math.min(1.6, rawScale));
-}
-
-/**
- * Draw a bedsheet ghost (cute, not scary)
- * @param {CanvasRenderingContext2D} ctx - canvas context
- * @param {Object} ghost - ghost object with x, y, died_commit, path
- * @param {Object} model - graveyard model
- * @param {number} x - screen X position
- * @param {number} y - screen Y position
- * @param {number} scale - scale factor from ghostScale
- * @param {number} time - render time in ms
- * @param {number} phase - deterministic phase from hash
- */
-function paintGhost(ctx, ghost, model, x, y, scale, time, phase) {
-  // Base size ~26 world units wide before scaling
-  const baseWidth = 26;
-  const width = baseWidth * scale;
-  const height = (baseWidth * 1.3) * scale; // ~34 units tall
-  
-  // Bob and drift calculations
-  // bobY = sin(time/900 + phase) * 3
-  // driftX = sin(time/1400 + phase * 2) * 2
-  const bobY = Math.sin(time / 900 + phase) * 3;
-  const driftX = Math.sin(time / 1400 + phase * 2) * 2;
-  
-  const drawX = x + driftX;
-  const drawY = y + bobY;
-  
-  // Save context for transforms
-  ctx.save();
-  ctx.translate(drawX, drawY);
-  
-  // Radial glow behind ghost in #6E9F81 at low alpha
-  const glowGradient = ctx.createRadialGradient(0, -height/2, 0, 0, -height/2, width * 0.8);
-  glowGradient.addColorStop(0, 'rgba(110, 159, 129, 0.3)');
-  glowGradient.addColorStop(1, 'rgba(110, 159, 129, 0)');
-  ctx.fillStyle = glowGradient;
-  ctx.beginPath();
-  ctx.arc(0, -height/2, width * 0.8, 0, Math.PI * 2);
-  ctx.fill();
-  
-  // Ghost body: dome (arc top) in near-white sage
-  // Mix of #D4DCD9 and ghost glow #6E9F81
-  const bodyColor = '#9FB5AA'; // approx mix of #D4DCD9 and #6E9F81
-  
-  ctx.fillStyle = bodyColor;
-  ctx.strokeStyle = '#6E9F81';
-  ctx.lineWidth = 1;
-  
-  // Dome body (arc top)
-  ctx.beginPath();
-  ctx.arc(0, -height/2, width/2, Math.PI, 0); // top dome
-  ctx.lineTo(width/2, height/2); // right side down
-  ctx.lineTo(-width/2, height/2); // bottom center
-  ctx.closePath();
-  ctx.fill();
-  
-  // Wavy hem at bottom (3-point wave)
-  ctx.beginPath();
-  ctx.moveTo(-width/2, height/2);
-  ctx.quadraticCurveTo(-width/4, height/2 + 3, 0, height/2);
-  ctx.quadraticCurveTo(width/4, height/2 + 3, width/2, height/2);
-  ctx.stroke();
-  
-  // Two big dark eyes (#2B2E30)
-  ctx.fillStyle = '#2B2E30';
-  const eyeY = -height/4;
-  const eyeOffset = width * 0.25;
-  const eyeSize = width * 0.12;
-  
-  // Left eye
-  ctx.beginPath();
-  ctx.ellipse(-eyeOffset, eyeY, eyeSize, eyeSize * 1.2, 0, 0, Math.PI * 2);
-  ctx.fill();
-  
-  // Right eye
-  ctx.beginPath();
-  ctx.ellipse(eyeOffset, eyeY, eyeSize, eyeSize * 1.2, 0, 0, Math.PI * 2);
-  ctx.fill();
-  
-  ctx.restore();
-}
-
-/**
- * Paint ghosts AFTER tombstones
- * Ghosts are drawn with bobbing animation using view.time
- * @param {CanvasRenderingContext2D} ctx - canvas context
- * @param {Object} model - graveyard model with ghosts array
- * @param {{camX: number, camY: number}} view - view parameters (camX, camY, time)
- */
-function paintGhosts(ctx, model, view) {
-  const { camX, camY, time = 0 } = view;
-  const ghosts = model.ghosts || [];
-  
-  for (const ghost of ghosts) {
-    const screenX = ghost.x - camX;
-    const screenY = ghost.y - camY;
-    
-    // Only draw if within viewport (with padding)
-    if (screenX >= -50 && screenX <= 50 + 1000 &&
-        screenY >= -50 && screenY <= 50 + 1000) {
-      // Compute deterministic phase from died_commit hash
-      let hashSum = 0;
-      for (let i = 0; i < Math.min(8, ghost.died_commit.length); i++) {
-        hashSum += ghost.died_commit.charCodeAt(i);
-      }
-      const phase = (hashSum % 100) / 100; // 0.0 to 0.99
-      
-      const scale = ghostScale(ghost, model);
-      paintGhost(ctx, ghost, model, screenX, screenY, scale, time, phase);
-    }
   }
 }
 

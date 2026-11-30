@@ -674,3 +674,112 @@ test('ghostScale works with fixture model ghosts', () => {
   // deletions=1, scale = 0.7 + sqrt(1)/10 = 0.8
   ok(Math.abs(scale - 0.8) < 0.001, 'fixture ghost should have scale ~0.8');
 });
+// Task 5: Light, mist, and value layering tests
+
+import { darknessFactor, mistOffset, lanternPosition } from './render.js';
+import { mapBounds } from './walk.js';
+
+// Test darknessFactor
+test('darknessFactor is 0 at distance <= 150', () => {
+  strictEqual(darknessFactor(0), 0, 'distance=0 should be 0');
+  strictEqual(darknessFactor(100), 0, 'distance=100 should be 0');
+  strictEqual(darknessFactor(150), 0, 'distance=150 should be 0');
+});
+
+test('darknessFactor is 0.45 at distance >= 700', () => {
+  strictEqual(darknessFactor(700), 0.45, 'distance=700 should be 0.45');
+  strictEqual(darknessFactor(1000), 0.45, 'distance=1000 should be 0.45');
+});
+
+test('darknessFactor is between 0 and 0.45 for distances 150-700', () => {
+  ok(darknessFactor(200) > 0 && darknessFactor(200) < 0.45, 'distance=200 should be in range');
+  ok(darknessFactor(400) > 0 && darknessFactor(400) < 0.45, 'distance=400 should be in range');
+  ok(darknessFactor(600) > 0 && darknessFactor(600) < 0.45, 'distance=600 should be in range');
+});
+
+test('darknessFactor is monotonic', () => {
+  ok(darknessFactor(200) <= darknessFactor(300), 'should be monotonic');
+  ok(darknessFactor(300) <= darknessFactor(400), 'should be monotonic');
+  ok(darknessFactor(500) <= darknessFactor(600), 'should be monotonic');
+});
+
+// Test mistOffset
+test('mistOffset is deterministic', () => {
+  const offset1 = mistOffset(1000);
+  const offset2 = mistOffset(1000);
+  deepEqual(offset1, offset2, 'same time should produce same offset');
+});
+
+test('mistOffset x wraps at 256', () => {
+  // At t=0: x = 0
+  // At t=256/0.006 = 42666.67ms: x should be 256 mod 256 = 0
+  const offset1 = mistOffset(0);
+  strictEqual(offset1.x, 0, 'offset.x at t=0 should be 0');
+  
+  // Check wrapping: (42666 * 0.006) % 256 = 255.996 % 256 ≈ 256 -> 0
+  const offset2 = mistOffset(42666);
+  // x = (42666 * 0.006) % 256 = 255.996 % 256
+  ok(Math.abs(offset2.x) < 0.1 || Math.abs(offset2.x - 256) < 0.1, 'x should wrap near 0');
+});
+
+test('mistOffset y wraps at 256', () => {
+  const offset1 = mistOffset(0);
+  strictEqual(offset1.y, 0, 'offset.y at t=0 should be 0');
+  
+  // At t where y wraps: 256 / 0.0021 = 121904.76ms
+  const offset2 = mistOffset(121905);
+  // y = (121905 * 0.0021) % 256 = 256.0005 % 256
+  ok(Math.abs(offset2.y) < 0.1 || Math.abs(offset2.y - 256) < 0.1, 'y should wrap near 0');
+});
+
+test('mistOffset drift is deterministic', () => {
+  // x drift: 0.006 pixels per ms
+  // y drift: 0.0021 pixels per ms
+  const offset1 = mistOffset(1000);
+  const offset2 = mistOffset(2000);
+  
+  // x should increase: 1000 * 0.006 = 6, 2000 * 0.006 = 12
+  ok(offset2.x > offset1.x, 'x should increase with time');
+  
+  // y should increase: 1000 * 0.0021 = 2.1, 2000 * 0.0021 = 4.2
+  ok(offset2.y > offset1.y, 'y should increase with time');
+});
+
+// Test lanternPosition
+test('lanternPosition returns selected stone position', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 100, y: 200 },
+      { hash: 'bbb', x: 300, y: 400 }
+    ]
+  };
+  const view = { selectedHash: 'bbb' };
+  
+  const pos = lanternPosition(view, model);
+  deepEqual(pos, { x: 300, y: 400 }, 'should return selected stone position');
+});
+
+test('lanternPosition returns bounds center when no selected stone', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 100, y: 200 },
+      { hash: 'bbb', x: 300, y: 400 }
+    ]
+  };
+  const view = { selectedHash: null };
+  
+  const pos = lanternPosition(view, model);
+  // Bounds: minX=100, maxX=300, minY=200, maxY=400
+  // Center: x=200, y=300
+  deepEqual(pos, { x: 200, y: 300 }, 'should return bounds center');
+});
+
+test('lanternPosition handles empty model', () => {
+  const model = { tombstones: [], ghosts: [] };
+  const view = { selectedHash: null };
+  
+  const pos = lanternPosition(view, model);
+  // mapBounds returns minX=-120, maxX=120, minY=-120, maxY=120 for empty model
+  // Center: x=0, y=0
+  deepEqual(pos, { x: 0, y: 0 }, 'should return origin for empty model');
+});
