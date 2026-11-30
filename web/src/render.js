@@ -799,6 +799,151 @@ export function paintScene(ctx, model, view) {
       paintStone(ctx, stone, model, screenX, screenY);
     }
   }
+  
+  // Draw ghosts AFTER tombstones
+  paintGhosts(ctx, model, { camX, camY, time });
+}
+
+/**
+ * Compute ghost scale based on the dying commit's deletions for this path
+ * scale = clamp(0.7 + sqrt(deletions) / 10, 0.7, 1.6)
+ * @param {Object} ghost - ghost object with died_commit and path
+ * @param {Object} model - graveyard model with tombstones array
+ * @returns {number} scale factor in [0.7, 1.6]
+ */
+export function ghostScale(ghost, model) {
+  // Find the tombstone with hash === ghost.died_commit
+  const tombstone = (model.tombstones || []).find(t => t.hash === ghost.died_commit);
+  
+  if (!tombstone) {
+    return 1.0;
+  }
+  
+  // Find the files[] entry with path === ghost.path
+  const fileEntry = (tombstone.files || []).find(f => f.path === ghost.path);
+  
+  if (!fileEntry) {
+    return 1.0;
+  }
+  
+  // deletions is the number of deletions in that file's commit
+  const deletions = fileEntry.deletions || 0;
+  const rawScale = 0.7 + Math.sqrt(deletions) / 10;
+  
+  // Clamp to [0.7, 1.6]
+  return Math.max(0.7, Math.min(1.6, rawScale));
+}
+
+/**
+ * Draw a bedsheet ghost (cute, not scary)
+ * @param {CanvasRenderingContext2D} ctx - canvas context
+ * @param {Object} ghost - ghost object with x, y, died_commit, path
+ * @param {Object} model - graveyard model
+ * @param {number} x - screen X position
+ * @param {number} y - screen Y position
+ * @param {number} scale - scale factor from ghostScale
+ * @param {number} time - render time in ms
+ * @param {number} phase - deterministic phase from hash
+ */
+function paintGhost(ctx, ghost, model, x, y, scale, time, phase) {
+  // Base size ~26 world units wide before scaling
+  const baseWidth = 26;
+  const width = baseWidth * scale;
+  const height = (baseWidth * 1.3) * scale; // ~34 units tall
+  
+  // Bob and drift calculations
+  // bobY = sin(time/900 + phase) * 3
+  // driftX = sin(time/1400 + phase * 2) * 2
+  const bobY = Math.sin(time / 900 + phase) * 3;
+  const driftX = Math.sin(time / 1400 + phase * 2) * 2;
+  
+  const drawX = x + driftX;
+  const drawY = y + bobY;
+  
+  // Save context for transforms
+  ctx.save();
+  ctx.translate(drawX, drawY);
+  
+  // Radial glow behind ghost in #6E9F81 at low alpha
+  const glowGradient = ctx.createRadialGradient(0, -height/2, 0, 0, -height/2, width * 0.8);
+  glowGradient.addColorStop(0, 'rgba(110, 159, 129, 0.3)');
+  glowGradient.addColorStop(1, 'rgba(110, 159, 129, 0)');
+  ctx.fillStyle = glowGradient;
+  ctx.beginPath();
+  ctx.arc(0, -height/2, width * 0.8, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Ghost body: dome (arc top) in near-white sage
+  // Mix of #D4DCD9 and ghost glow #6E9F81
+  const bodyColor = '#9FB5AA'; // approx mix of #D4DCD9 and #6E9F81
+  
+  ctx.fillStyle = bodyColor;
+  ctx.strokeStyle = '#6E9F81';
+  ctx.lineWidth = 1;
+  
+  // Dome body (arc top)
+  ctx.beginPath();
+  ctx.arc(0, -height/2, width/2, Math.PI, 0); // top dome
+  ctx.lineTo(width/2, height/2); // right side down
+  ctx.lineTo(-width/2, height/2); // bottom center
+  ctx.closePath();
+  ctx.fill();
+  
+  // Wavy hem at bottom (3-point wave)
+  ctx.beginPath();
+  ctx.moveTo(-width/2, height/2);
+  ctx.quadraticCurveTo(-width/4, height/2 + 3, 0, height/2);
+  ctx.quadraticCurveTo(width/4, height/2 + 3, width/2, height/2);
+  ctx.stroke();
+  
+  // Two big dark eyes (#2B2E30)
+  ctx.fillStyle = '#2B2E30';
+  const eyeY = -height/4;
+  const eyeOffset = width * 0.25;
+  const eyeSize = width * 0.12;
+  
+  // Left eye
+  ctx.beginPath();
+  ctx.ellipse(-eyeOffset, eyeY, eyeSize, eyeSize * 1.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Right eye
+  ctx.beginPath();
+  ctx.ellipse(eyeOffset, eyeY, eyeSize, eyeSize * 1.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  
+  ctx.restore();
+}
+
+/**
+ * Paint ghosts AFTER tombstones
+ * Ghosts are drawn with bobbing animation using view.time
+ * @param {CanvasRenderingContext2D} ctx - canvas context
+ * @param {Object} model - graveyard model with ghosts array
+ * @param {{camX: number, camY: number}} view - view parameters (camX, camY, time)
+ */
+function paintGhosts(ctx, model, view) {
+  const { camX, camY, time = 0 } = view;
+  const ghosts = model.ghosts || [];
+  
+  for (const ghost of ghosts) {
+    const screenX = ghost.x - camX;
+    const screenY = ghost.y - camY;
+    
+    // Only draw if within viewport (with padding)
+    if (screenX >= -50 && screenX <= 50 + 1000 &&
+        screenY >= -50 && screenY <= 50 + 1000) {
+      // Compute deterministic phase from died_commit hash
+      let hashSum = 0;
+      for (let i = 0; i < Math.min(8, ghost.died_commit.length); i++) {
+        hashSum += ghost.died_commit.charCodeAt(i);
+      }
+      const phase = (hashSum % 100) / 100; // 0.0 to 0.99
+      
+      const scale = ghostScale(ghost, model);
+      paintGhost(ctx, ghost, model, screenX, screenY, scale, time, phase);
+    }
+  }
 }
 
 // Export palette for tests

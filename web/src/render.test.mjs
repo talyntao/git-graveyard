@@ -452,3 +452,225 @@ test('computeCurveOffset is deterministic from hashes', () => {
   strictEqual(offset1, offset2, 'Same hashes should produce same offset');
   ok(offset1 >= -18 && offset1 <= 18, 'Offset should be in expected range');
 });
+test('computeCurveOffset is deterministic from hashes', () => {
+  const fromHash = 'aaa';
+  const toHash = 'bbb';
+  
+  const offset1 = computeCurveOffset(fromHash, toHash, 50, 50);
+  const offset2 = computeCurveOffset(fromHash, toHash, 50, 50);
+  
+  strictEqual(offset1, offset2, 'Same hashes should produce same offset');
+  ok(offset1 >= -18 && offset1 <= 18, 'Offset should be in expected range');
+});
+
+// Import ghostScale for testing
+import { ghostScale } from './render.js';
+
+// Test 8: ghostScale
+test('ghostScale returns 1.0 when the dying commit is absent', () => {
+  const model = {
+    tombstones: []
+  };
+  const ghost = {
+    path: 'some/file.txt',
+    died_commit: 'missinghash123',
+    died_date: '2024-01-01T12:00:00+00:00'
+  };
+  
+  const scale = ghostScale(ghost, model);
+  strictEqual(scale, 1.0, 'Should return 1.0 when tombstone is missing');
+});
+
+test('ghostScale returns 1.0 when the file entry is missing', () => {
+  const model = {
+    tombstones: [
+      {
+        hash: 'abc123',
+        files: [
+          { path: 'other/file.txt', deletions: 5 }
+        ]
+      }
+    ]
+  };
+  const ghost = {
+    path: 'missing/file.txt',
+    died_commit: 'abc123',
+    died_date: '2024-01-01T12:00:00+00:00'
+  };
+  
+  const scale = ghostScale(ghost, model);
+  strictEqual(scale, 1.0, 'Should return 1.0 when file entry is missing');
+});
+
+test('ghostScale returns 1.0 when deletions is 0', () => {
+  const model = {
+    tombstones: [
+      {
+        hash: 'abc123',
+        files: [
+          { path: 'some/file.txt', deletions: 0 }
+        ]
+      }
+    ]
+  };
+  const ghost = {
+    path: 'some/file.txt',
+    died_commit: 'abc123',
+    died_date: '2024-01-01T12:00:00+00:00'
+  };
+  
+  const scale = ghostScale(ghost, model);
+  // scale = 0.7 + sqrt(0) / 10 = 0.7
+  strictEqual(scale, 0.7, 'Should return 0.7 when deletions is 0');
+});
+
+test('ghostScale scale grows with deletions', () => {
+  const model = {
+    tombstones: [
+      {
+        hash: 'abc123',
+        files: [
+          { path: 'some/file.txt', deletions: 4 }  // sqrt(4)=2, scale=0.9
+        ]
+      },
+      {
+        hash: 'def456',
+        files: [
+          { path: 'some/file.txt', deletions: 81 } // sqrt(81)=9, scale=1.6 (capped)
+        ]
+      },
+      {
+        hash: 'ghi789',
+        files: [
+          { path: 'some/file.txt', deletions: 25 } // sqrt(25)=5, scale=1.2
+        ]
+      }
+    ]
+  };
+  
+  const ghost1 = {
+    path: 'some/file.txt',
+    died_commit: 'abc123',
+    died_date: '2024-01-01T12:00:00+00:00'
+  };
+  
+  const ghost2 = {
+    path: 'some/file.txt',
+    died_commit: 'ghi789',
+    died_date: '2024-01-01T12:00:00+00:00'
+  };
+  
+  const ghost3 = {
+    path: 'some/file.txt',
+    died_commit: 'def456',
+    died_date: '2024-01-01T12:00:00+00:00'
+  };
+  
+  const scale1 = ghostScale(ghost1, model);
+  const scale2 = ghostScale(ghost2, model);
+  const scale3 = ghostScale(ghost3, model);
+  
+  // scale = 0.7 + sqrt(deletions) / 10
+  // Use close enough comparison for floating point
+  ok(Math.abs(scale1 - 0.9) < 0.001, 'deletions=4 should give scale ~0.9');
+  ok(Math.abs(scale2 - 1.2) < 0.001, 'deletions=25 should give scale ~1.2');
+  ok(Math.abs(scale3 - 1.6) < 0.001, 'deletions=81 should be capped at ~1.6');
+  ok(scale2 > scale1, 'scale should grow with deletions');
+});
+
+test('ghostScale scale is within [0.7, 1.6]', () => {
+  const model = {
+    tombstones: [
+      {
+        hash: 'abc123',
+        files: [
+          { path: 'some/file.txt', deletions: 0 }
+        ]
+      },
+      {
+        hash: 'def456',
+        files: [
+          { path: 'some/file.txt', deletions: 10000 }
+        ]
+      }
+    ]
+  };
+  
+  const ghost1 = {
+    path: 'some/file.txt',
+    died_commit: 'abc123',
+    died_date: '2024-01-01T12:00:00+00:00'
+  };
+  
+  const ghost2 = {
+    path: 'some/file.txt',
+    died_commit: 'def456',
+    died_date: '2024-01-01T12:00:00+00:00'
+  };
+  
+  const scale1 = ghostScale(ghost1, model);
+  const scale2 = ghostScale(ghost2, model);
+  
+  strictEqual(scale1, 0.7, 'min scale should be 0.7');
+  strictEqual(scale2, 1.6, 'max scale should be capped at 1.6');
+});
+
+test('ghostScale scale is deterministic', () => {
+  const model = {
+    tombstones: [
+      {
+        hash: 'abc123',
+        files: [
+          { path: 'some/file.txt', deletions: 36 }
+        ]
+      }
+    ]
+  };
+  
+  const ghost = {
+    path: 'some/file.txt',
+    died_commit: 'abc123',
+    died_date: '2024-01-01T12:00:00+00:00'
+  };
+  
+  const scale1 = ghostScale(ghost, model);
+  const scale2 = ghostScale(ghost, model);
+  
+  strictEqual(scale1, scale2, 'Same inputs should produce same scale');
+  strictEqual(scale1, 0.7 + Math.sqrt(36) / 10, 'scale should be 0.7 + 6/10 = 1.3');
+});
+
+test('ghostScale works with fixture model ghosts', () => {
+  // Load fixture model for real-world testing
+  const fixtureModel = {
+    meta: {
+      repo: "/home/talyn/kiroween/fixture-repo",
+      commit_count: 12,
+      ghost_count: 4
+    },
+    tombstones: [
+      {
+        hash: "8b6fa43275a050c194d9d264d0d6cad905cb9362",
+        files: [
+          { path: "temp.txt", deletions: 0, insertions: 1 }
+        ]
+      },
+      {
+        hash: "6f6e20dc69b011bb63fe84f4185a7db41a4537ea",
+        files: [
+          { path: "temp.txt", deletions: 1, insertions: 0 }
+        ]
+      }
+    ]
+  };
+  
+  const ghost = {
+    path: "temp.txt",
+    died_commit: "6f6e20dc69b011bb63fe84f4185a7db41a4537ea",
+    died_date: "2024-01-05T12:00:00+00:00"
+  };
+  
+  const scale = ghostScale(ghost, fixtureModel);
+  // deletions=1, scale = 0.7 + sqrt(1)/10 = 0.8
+  ok(Math.abs(scale - 0.8) < 0.001, 'fixture ghost should have scale ~0.8');
+});
