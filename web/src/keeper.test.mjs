@@ -532,3 +532,126 @@ test('Keeper: most-active-author with empty tombstones returns appropriate messa
 
   assert(ans.includes('This yard is empty'), `empty model should return empty-yard answer, got: ${ans}`);
 });
+
+// === Task 4: End-to-end fixture acceptance suite ===
+
+test('Keeper: fixture end-to-end acceptance test', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const os = await import('node:os');
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+
+  // Create temp directory for fixture
+  const tmpdir = fs.mkdtempSync(path.join(os.tmpdir(), 'gg-fixture-'));
+  
+  try {
+    // Step 1: Build fixture repo
+    const fixtureScript = path.resolve('./tools/fixtures/make-fixture.sh');
+    const fixtureResult = spawnSync('bash', [fixtureScript, tmpdir], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    
+    if (fixtureResult.status !== 0) {
+      console.error('Fixture script failed:', fixtureResult.stderr);
+    }
+    assert.strictEqual(fixtureResult.status, 0, 'Fixture script should succeed');
+    
+    // Step 2: Run pipeline to generate model
+    const modelPath = path.join(tmpdir, 'model.json');
+    const generatePath = path.resolve('./tools/pipeline/generate.mjs');
+    const genResult = spawnSync(process.execPath, [generatePath, tmpdir, modelPath], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    
+    if (genResult.status !== 0) {
+      console.error('Pipeline failed:', genResult.stderr);
+    }
+    assert.strictEqual(genResult.status, 0, 'Pipeline should succeed');
+    
+    // Step 3: Load model
+    const modelStr = fs.readFileSync(modelPath, 'utf8');
+    const model = JSON.parse(modelStr);
+    
+    // Step 4: Assert binding ground truth
+    const keeper = createKeeper(model);
+    
+    // "when did src/login.py die?" → 2024-01-12, Bob Tomb, 11 days
+    const loginDeathAns = keeper.answer('When did src/login.py die?');
+    assert(loginDeathAns.includes('2024-01-12'), `login death answer should contain 2024-01-12, got: ${loginDeathAns}`);
+    assert(loginDeathAns.includes('Bob Tomb'), `login death answer should contain Bob Tomb, got: ${loginDeathAns}`);
+    assert(loginDeathAns.includes('11 days'), `login death answer should contain 11 days, got: ${loginDeathAns}`);
+    
+    // "who buried src/login.py?" → Bob Tomb
+    const loginBuriedAns = keeper.answer('Who buried src/login.py?');
+    assert(loginBuriedAns.includes('Bob Tomb'), `login buried answer should contain Bob Tomb, got: ${loginBuriedAns}`);
+    
+    // "who changed src/main.py most?" → Ada Grave, 2
+    const mainChangedAns = keeper.answer('Who changed src/main.py most?');
+    assert(mainChangedAns.includes('Ada Grave'), `main changed answer should contain Ada Grave, got: ${mainChangedAns}`);
+    assert(mainChangedAns.includes('2'), `main changed answer should contain count 2, got: ${mainChangedAns}`);
+    
+    // "who committed the most?" → Ada Grave, 7
+    const mostActiveAns = keeper.answer('Who committed the most?');
+    assert(mostActiveAns.includes('Ada Grave'), `most active answer should contain Ada Grave, got: ${mostActiveAns}`);
+    assert(mostActiveAns.includes('7'), `most active answer should contain count 7, got: ${mostActiveAns}`);
+    
+    // "what is the oldest commit?" → 2024-01-01 and "init: raise the first stones"
+    const oldestAns = keeper.answer('What is the oldest commit?');
+    assert(oldestAns.includes('2024-01-01'), `oldest commit answer should contain 2024-01-01, got: ${oldestAns}`);
+    assert(oldestAns.includes('init: raise the first stones'), `oldest commit answer should contain message, got: ${oldestAns}`);
+    
+    // "what is the newest commit?" → 2024-01-20 and "main: final touch"
+    const newestAns = keeper.answer('What is the newest commit?');
+    assert(newestAns.includes('2024-01-20'), `newest commit answer should contain 2024-01-20, got: ${newestAns}`);
+    assert(newestAns.includes('main: final touch'), `newest commit answer should contain message, got: ${newestAns}`);
+    
+    // died-young answer lists phoenix.py before temp.txt before legacy.py before src/login.py
+    const diedYoungAns = keeper.answer('Which files died young?');
+    const lines = diedYoungAns.split('\n').filter(l => l.startsWith('- '));
+    assert(lines.length >= 4, `died-young should have at least 4 entries, got: ${diedYoungAns}`);
+    // phoenix (1 day) < temp (2 days) < legacy (4 days) < login (11 days)
+    assert(lines[0].includes('phoenix.py'), `first in died-young should be phoenix.py, got: ${diedYoungAns}`);
+    assert(lines[0].includes('1 day'), `phoenix.py should be 1 day, got: ${diedYoungAns}`);
+    assert(lines[1].includes('temp.txt'), `second in died-young should be temp.txt, got: ${diedYoungAns}`);
+    assert(lines[1].includes('2 days'), `temp.txt should be 2 days, got: ${diedYoungAns}`);
+    assert(lines[2].includes('legacy.py'), `third in died-young should be legacy.py, got: ${diedYoungAns}`);
+    assert(lines[2].includes('4 days'), `legacy.py should be 4 days, got: ${diedYoungAns}`);
+    assert(lines[3].includes('src/login.py'), `fourth in died-young should be src/login.py, got: ${diedYoungAns}`);
+    assert(lines[3].includes('11 days'), `src/login.py should be 11 days, got: ${diedYoungAns}`);
+    
+    // "how many commits?" → 12
+    const commitsAns = keeper.answer('How many commits?');
+    assert(commitsAns.includes('12'), `commit count answer should contain 12, got: ${commitsAns}`);
+    
+    // "how many ghosts?" → 4
+    const ghostsAns = keeper.answer('How many ghosts?');
+    assert(ghostsAns.includes('4'), `ghost count answer should contain 4, got: ${ghostsAns}`);
+    
+    // "how many branches?" → 2
+    const branchesAns = keeper.answer('How many branches?');
+    assert(branchesAns.includes('2'), `branch count answer should contain 2, got: ${branchesAns}`);
+    
+    // branch list contains main and feature
+    const branchListAns = keeper.answer('What branches are there?');
+    assert(branchListAns.includes('main'), `branch list should contain main, got: ${branchListAns}`);
+    assert(branchListAns.includes('feature'), `branch list should contain feature, got: ${branchListAns}`);
+    
+    // "when did src/feature.py die?" → the not-a-ghost answer (it is alive)
+    const featureAns = keeper.answer('When did src/feature.py die?');
+    assert(featureAns.includes('still walks among the living'), `feature.py is alive, should be not-a-ghost, got: ${featureAns}`);
+    
+    // a gibberish question → the fallback
+    const gibberishAns = keeper.answer('asdkfjhasdkjfh asdkjh');
+    assert(gibberishAns.includes('I do not know that'), `gibberish should return fallback, got: ${gibberishAns}`);
+    
+  } finally {
+    // Clean up temp directory
+    try {
+      fs.rmSync(tmpdir, { recursive: true, force: true });
+    } catch {
+      // Ignore cleanup errors
+    }
+  }
+});

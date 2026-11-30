@@ -13,9 +13,9 @@ const INTENTS = [
   // 3. who-changed-most
   [/who (?:changed|touched|edited) ([^?]+?) (?:the )?most/i, 'who-changed-most'],
   // 4. oldest-commit
-  [/^(?:oldest|first|earliest) commit/i, 'oldest-commit'],
+  [/^(?:what is the )?(?:oldest|first|earliest) commit/i, 'oldest-commit'],
   // 5. newest-commit
-  [/^(?:newest|latest|last|most recent) commit/i, 'newest-commit'],
+  [/^(?:what is the )?(?:newest|latest|last|most recent) commit/i, 'newest-commit'],
   // 6. died-young
   [/died young|short-lived|shortest-lived|youngest deaths/i, 'died-young'],
   // 7. count-commits
@@ -350,6 +350,8 @@ export function createKeeper(model) {
 
       // Filter ghosts with known lifespan
       const withLifespan = ghosts.filter(g => g.lifespan_days != null);
+      const unknownLifespanCount = ghosts.length - withLifespan.length;
+
       if (withLifespan.length === 0) {
         return { text: 'No ghost has a known lifespan.', done: true };
       }
@@ -367,10 +369,12 @@ export function createKeeper(model) {
         return `- ${g.path} (${lifespan})`;
       });
 
-      return {
-        text: `The shortest-lived files:\n${lines.join('\n')}`,
-        done: true,
-      };
+      let result = `The shortest-lived files:\n${lines.join('\n')}`;
+      if (unknownLifespanCount > 0) {
+        result += `\n\n${unknownLifespanCount} ghost${unknownLifespanCount === 1 ? '' : 's'} is of unknown age.`;
+      }
+
+      return { text: result, done: true };
     },
 
     'count-commits': () => {
