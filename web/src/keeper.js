@@ -32,8 +32,8 @@ const INTENTS = [
 
 // Templates
 const EMPTY_YARD_ANSWER = 'This yard is empty — no burials yet, nothing to exhume.';
-const NOT_A_GHOST_ANSWER = 'It still walks among the living, or died before my memory begins.';
-const FALLBACK_PREFIX = 'I do not know that. I can answer questions about burials, branches, and authors. Try one of these:\n';
+export const NOT_A_GHOST_ANSWER = 'It still walks among the living, or died before my memory begins.';
+export const FALLBACK_PREFIX = 'I do not know that. I can answer questions about burials, branches, and authors. Try one of these:\n';
 
 // Build capability list (questions that map to intents)
 function buildCapabilities() {
@@ -52,7 +52,7 @@ function buildCapabilities() {
   ];
 }
 
-const CAPABILITIES = buildCapabilities();
+export const CAPABILITIES = buildCapabilities();
 
 // Resolve a ghost from a token (exact > basename > substring-longest, path-ascending ties)
 function resolveGhost(token, ghosts) {
@@ -85,6 +85,9 @@ function resolveGhost(token, ghosts) {
   return matches[0];
 }
 
+// Stop words to strip from end of token
+const STOP_WORDS = new Set(['die', 'died', 'perish', 'most']);
+
 // Extract path token from question (quoted span or verb-phrase remainder)
 function extractToken(question, intentName) {
   // Try quoted span first (single or double quotes)
@@ -97,15 +100,48 @@ function extractToken(question, intentName) {
   if (intentName === 'when-did-die') {
     // Match "when did X die/died/perish" or "when was X deleted/removed/killed"
     const m = question.match(/(?:when did|when was) (.+?)(?:\?|$)/i);
-    if (m) return m[1].trim();
+    if (m) {
+      let token = m[1].trim();
+      // Remove trailing stop words and "?"
+      token = token.replace(/[?]+$/, '').trim();
+      // Remove trailing stop words
+      const words = token.split(/\s+/);
+      while (words.length > 0 && STOP_WORDS.has(words[words.length - 1].toLowerCase())) {
+        words.pop();
+      }
+      token = words.join(' ').trim();
+      // Remove leading "the "
+      if (token.toLowerCase().startsWith('the ')) {
+        token = token.slice(4);
+      }
+      return token.trim();
+    }
   } else if (intentName === 'who-buried') {
     // Match "who buried/killed/deleted/removed X"
     const m = question.match(/who (?:buried|killed|deleted|removed) (.+?)(?:\?|$)/i);
-    if (m) return m[1].trim();
+    if (m) {
+      let token = m[1].trim();
+      // Remove trailing "?"
+      token = token.replace(/[?]+$/, '').trim();
+      // Remove leading "the "
+      if (token.toLowerCase().startsWith('the ')) {
+        token = token.slice(4);
+      }
+      return token.trim();
+    }
   } else if (intentName === 'who-changed-most') {
     // Match "who changed/touched/edited X most"
     const m = question.match(/who (?:changed|touched|edited) (.+?) (?:the )?most/i);
-    if (m) return m[1].trim();
+    if (m) {
+      let token = m[1].trim();
+      // Remove trailing "?"
+      token = token.replace(/[?]+$/, '').trim();
+      // Remove leading "the "
+      if (token.toLowerCase().startsWith('the ')) {
+        token = token.slice(4);
+      }
+      return token.trim();
+    }
   }
 
   return null;
@@ -128,6 +164,9 @@ function countAuthorTouches(fragment, tombstones) {
 
   return counts;
 }
+
+// Export resolveGhost for tests
+export { resolveGhost };
 
 // Create the Keeper
 export function createKeeper(model) {
@@ -205,21 +244,28 @@ export function createKeeper(model) {
       // Found ghost
       const deathDate = formatDate(ghost.died_date);
       const burier = ghost.died_by || 'unknown';
-      const deathHash = shortHashFromTombstone(findTombstone(ghost.died_commit));
+      const deathTombstone = findTombstone(ghost.died_commit);
+      const deathHash = shortHashFromTombstone(deathTombstone) || (ghost.died_commit ? ghost.died_commit.slice(0, 7) : null);
 
-      let parts = [`${ghost.path} died on ${deathDate} and was buried by ${burier}.`];
+      // Build the answer parts
+      const parts = [`${ghost.path} died on ${deathDate} and was buried by ${burier}.`];
       if (deathHash) {
         parts[0] += ` (commit ${deathHash}).`;
       }
 
-      if (ghost.born_date && ghost.lifespan_days != null) {
+      // Handle birth and lifespan
+      if (ghost.born_commit === null || ghost.born_date === null) {
+        // Birth is lost/unrecorded
+        parts.push(`Its birth is lost to time. It lived no days.`);
+      } else if (ghost.lifespan_days != null) {
+        // Both birth and lifespan known
         const birthDate = formatDate(ghost.born_date);
         const lifespan = formatLifespan(ghost.lifespan_days);
         parts.push(`It was born on ${birthDate} and lived ${lifespan}.`);
-      } else if (ghost.born_date) {
-        parts.push(`It was born on ${formatDate(ghost.born_date)} and its birth is unrecorded.`);
       } else {
-        parts.push(`Its birth is lost to time.`);
+        // Birth known but lifespan null
+        const birthDate = formatDate(ghost.born_date);
+        parts.push(`It was born on ${birthDate} and its birth is unrecorded. It lived no days.`);
       }
 
       return { text: parts.join(' '), done: true };
@@ -234,9 +280,10 @@ export function createKeeper(model) {
 
       const deathDate = formatDate(ghost.died_date);
       const burier = ghost.died_by || 'unknown';
-      const deathHash = shortHashFromTombstone(findTombstone(ghost.died_commit));
+      const deathTombstone = findTombstone(ghost.died_commit);
+      const deathHash = shortHashFromTombstone(deathTombstone) || (ghost.died_commit ? ghost.died_commit.slice(0, 7) : null);
 
-      let parts = [`${ghost.path} was buried by ${burier} on ${deathDate}.`];
+      const parts = [`${ghost.path} was buried by ${burier} on ${deathDate}.`];
       if (deathHash) {
         parts[0] += ` (commit ${deathHash}).`;
       }
