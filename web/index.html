@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Git Graveyard</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Main yard canvas -->
+  <canvas id="yard" aria-label="Graveyard map"></canvas>
+  
+  <!-- Detail card panel -->
+  <div id="detail" class="panel" hidden>
+    <h2>Detail</h2>
+    <div id="detail-content"></div>
+  </div>
+  
+  <!-- Keeper panel -->
+  <div id="keeper-panel" class="panel">
+    <h2>The Keeper</h2>
+    <p class="keeper-intro">Ask about burials, branches, and authors.</p>
+    <div class="keeper-input-area">
+      <input type="text" id="keeper-input" placeholder="Ask a question..." aria-label="Ask the Keeper a question">
+      <button id="keeper-ask" type="button">Ask</button>
+    </div>
+    <div id="keeper-answer" class="keeper-answer-area" aria-live="polite"></div>
+  </div>
+  
+  <!-- Minimap canvas -->
+  <canvas id="minimap" aria-label="Minimap of the graveyard"></canvas>
+  
+  <!-- Replay controls -->
+  <div id="replay-controls" class="controls">
+    <button id="replay-play" type="button" aria-label="Play history replay">▶ Play</button>
+    <button id="replay-restart" type="button" aria-label="Restart replay from beginning">↺ Restart</button>
+  </div>
+  
+  <!-- Legend region -->
+  <div id="legend" class="panel">
+    <h2>Legend</h2>
+    <dl>
+      <dt>Stone height</dt><dd>= commit size</dd>
+      <dt>Style era</dt><dd>= commit age</dd>
+      <dt>Tilt/moss</dt><dd>= neglect</dd>
+      <dt>Plot tint</dt><dd>= branch</dd>
+      <dt>Ghost</dt><dd>= deleted file</dd>
+      <dt>Orange</dt><dd>= interactive</dd>
+    </dl>
+  </div>
+  
+  <!-- Dataset toggle -->
+  <div id="dataset-toggle" class="controls">
+    <button id="dataset-example" type="button" class="active" aria-label="Use shipped example data">Shipped example</button>
+    <button id="dataset-fixture" type="button" aria-label="Use fixture yard data">Fixture yard</button>
+  </div>
+  
+  <!-- Error line -->
+  <div id="error-line" class="error"></div>
+  
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

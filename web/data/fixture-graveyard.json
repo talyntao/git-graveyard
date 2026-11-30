@@ -1,0 +1,444 @@
+{
+  "meta": {
+    "repo": "/home/talyn/kiroween/fixture-repo",
+    "commit_count": 12,
+    "repo_commit_total": 12,
+    "truncated": false,
+    "empty": false,
+    "branches": [
+      "feature",
+      "main"
+    ],
+    "authors": [
+      "Ada Grave",
+      "Bob Tomb"
+    ],
+    "ghost_count": 4,
+    "generated_at": "2026-11-30T01:15:55.666Z"
+  },
+  "tombstones": [
+    {
+      "hash": "1a97c1289a95c28d5c6b0ce894010365634026fb",
+      "short": "1a97c12",
+      "parents": [],
+      "parent_count": 0,
+      "is_merge": false,
+      "author": "Ada Grave",
+      "email": "ada@example.com",
+      "date": "2024-01-01T12:00:00+00:00",
+      "message": "init: raise the first stones",
+      "files_changed": 3,
+      "files": [
+        {
+          "path": "README.md",
+          "status": "A",
+          "insertions": 1,
+          "deletions": 0
+        },
+        {
+          "path": "src/login.py",
+          "status": "A",
+          "insertions": 2,
+          "deletions": 0
+        },
+        {
+          "path": "src/main.py",
+          "status": "A",
+          "insertions": 1,
+          "deletions": 0
+        }
+      ],
+      "insertions": 4,
+      "deletions": 0,
+      "lane": 0,
+      "x": 18,
+      "y": 1226
+    },
+    {
+      "hash": "8b6fa43275a050c194d9d264d0d6cad905cb9362",
+      "short": "8b6fa43",
+      "parents": [
+        "1a97c1289a95c28d5c6b0ce894010365634026fb"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Ada Grave",
+      "email": "ada@example.com",
+      "date": "2024-01-03T12:00:00+00:00",
+      "message": "add util and a temp note",
+      "files_changed": 2,
+      "files": [
+        {
+          "path": "src/util.py",
+          "status": "A",
+          "insertions": 2,
+          "deletions": 0
+        },
+        {
+          "path": "temp.txt",
+          "status": "A",
+          "insertions": 1,
+          "deletions": 0
+        }
+      ],
+      "insertions": 3,
+      "deletions": 0,
+      "lane": 0,
+      "x": 9,
+      "y": 1082
+    },
+    {
+      "hash": "6f6e20dc69b011bb63fe84f4185a7db41a4537ea",
+      "short": "6f6e20d",
+      "parents": [
+        "8b6fa43275a050c194d9d264d0d6cad905cb9362"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Bob Tomb",
+      "email": "bob@example.com",
+      "date": "2024-01-05T12:00:00+00:00",
+      "message": "tweak main, sweep the temp note",
+      "files_changed": 2,
+      "files": [
+        {
+          "path": "src/main.py",
+          "status": "M",
+          "insertions": 1,
+          "deletions": 1
+        },
+        {
+          "path": "temp.txt",
+          "status": "D",
+          "insertions": 0,
+          "deletions": 1
+        }
+      ],
+      "insertions": 1,
+      "deletions": 2,
+      "lane": 0,
+      "x": 18,
+      "y": 1010
+    },
+    {
+      "hash": "137c1ba0fe69c494bce7b4c5725b618461cf6f10",
+      "short": "137c1ba",
+      "parents": [
+        "6f6e20dc69b011bb63fe84f4185a7db41a4537ea"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Ada Grave",
+      "email": "ada@example.com",
+      "date": "2024-01-08T12:00:00+00:00",
+      "message": "add legacy module",
+      "files_changed": 1,
+      "files": [
+        {
+          "path": "legacy.py",
+          "status": "A",
+          "insertions": 1,
+          "deletions": 0
+        }
+      ],
+      "insertions": 1,
+      "deletions": 0,
+      "lane": 0,
+      "x": 12,
+      "y": 865
+    },
+    {
+      "hash": "26380edf271badb4d1b8f1ceb1ea093c8f8694a3",
+      "short": "26380ed",
+      "parents": [
+        "6f6e20dc69b011bb63fe84f4185a7db41a4537ea"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Bob Tomb",
+      "email": "bob@example.com",
+      "date": "2024-01-06T12:00:00+00:00",
+      "message": "feature: plant a new stone",
+      "files_changed": 1,
+      "files": [
+        {
+          "path": "src/feature.py",
+          "status": "A",
+          "insertions": 2,
+          "deletions": 0
+        }
+      ],
+      "insertions": 2,
+      "deletions": 0,
+      "lane": 1,
+      "x": 168,
+      "y": 775
+    },
+    {
+      "hash": "bf5e9dd908712c2698b34d261ca54922a22d1035",
+      "short": "bf5e9dd",
+      "parents": [
+        "26380edf271badb4d1b8f1ceb1ea093c8f8694a3"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Ada Grave",
+      "email": "ada@example.com",
+      "date": "2024-01-07T12:00:00+00:00",
+      "message": "feature: polish",
+      "files_changed": 1,
+      "files": [
+        {
+          "path": "src/feature.py",
+          "status": "M",
+          "insertions": 1,
+          "deletions": 1
+        }
+      ],
+      "insertions": 1,
+      "deletions": 1,
+      "lane": 1,
+      "x": 154,
+      "y": 682
+    },
+    {
+      "hash": "df21c96ac42270eed0225273494de08a1eb3fe09",
+      "short": "df21c96",
+      "parents": [
+        "137c1ba0fe69c494bce7b4c5725b618461cf6f10",
+        "bf5e9dd908712c2698b34d261ca54922a22d1035"
+      ],
+      "parent_count": 2,
+      "is_merge": true,
+      "author": "Bob Tomb",
+      "email": "bob@example.com",
+      "date": "2024-01-10T12:00:00+00:00",
+      "message": "merge feature into main",
+      "files_changed": 1,
+      "files": [
+        {
+          "path": "src/feature.py",
+          "status": "A",
+          "insertions": 2,
+          "deletions": 0
+        }
+      ],
+      "insertions": 2,
+      "deletions": 0,
+      "lane": 0,
+      "x": 12,
+      "y": 565
+    },
+    {
+      "hash": "b3961997eaf8f01da54210921aab04ddae03f09f",
+      "short": "b396199",
+      "parents": [
+        "df21c96ac42270eed0225273494de08a1eb3fe09"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Bob Tomb",
+      "email": "bob@example.com",
+      "date": "2024-01-12T12:00:00+00:00",
+      "message": "bury login and legacy",
+      "files_changed": 2,
+      "files": [
+        {
+          "path": "legacy.py",
+          "status": "D",
+          "insertions": 0,
+          "deletions": 1
+        },
+        {
+          "path": "src/login.py",
+          "status": "D",
+          "insertions": 0,
+          "deletions": 2
+        }
+      ],
+      "insertions": 0,
+      "deletions": 3,
+      "lane": 0,
+      "x": 2,
+      "y": 444
+    },
+    {
+      "hash": "1fc7a62ca50dfc5059a8e82a97b9e707df103576",
+      "short": "1fc7a62",
+      "parents": [
+        "b3961997eaf8f01da54210921aab04ddae03f09f"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Ada Grave",
+      "email": "ada@example.com",
+      "date": "2024-01-15T12:00:00+00:00",
+      "message": "a phoenix rises",
+      "files_changed": 1,
+      "files": [
+        {
+          "path": "phoenix.py",
+          "status": "A",
+          "insertions": 1,
+          "deletions": 0
+        }
+      ],
+      "insertions": 1,
+      "deletions": 0,
+      "lane": 0,
+      "x": 14,
+      "y": 323
+    },
+    {
+      "hash": "af2de15c6e4d9ec8884f138022df677987a02455",
+      "short": "af2de15",
+      "parents": [
+        "1fc7a62ca50dfc5059a8e82a97b9e707df103576"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Bob Tomb",
+      "email": "bob@example.com",
+      "date": "2024-01-16T12:00:00+00:00",
+      "message": "phoenix falls",
+      "files_changed": 1,
+      "files": [
+        {
+          "path": "phoenix.py",
+          "status": "D",
+          "insertions": 0,
+          "deletions": 1
+        }
+      ],
+      "insertions": 0,
+      "deletions": 1,
+      "lane": 0,
+      "x": -17,
+      "y": 200
+    },
+    {
+      "hash": "21d6f941dcb02dcc9bfdd3b181b14372082bf707",
+      "short": "21d6f94",
+      "parents": [
+        "af2de15c6e4d9ec8884f138022df677987a02455"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Ada Grave",
+      "email": "ada@example.com",
+      "date": "2024-01-17T12:00:00+00:00",
+      "message": "phoenix rises again",
+      "files_changed": 1,
+      "files": [
+        {
+          "path": "phoenix.py",
+          "status": "A",
+          "insertions": 1,
+          "deletions": 0
+        }
+      ],
+      "insertions": 1,
+      "deletions": 0,
+      "lane": 0,
+      "x": -14,
+      "y": 132
+    },
+    {
+      "hash": "bce09a902c8d5eeaf9660de4dcff8e94e0d13407",
+      "short": "bce09a9",
+      "parents": [
+        "21d6f941dcb02dcc9bfdd3b181b14372082bf707"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Ada Grave",
+      "email": "ada@example.com",
+      "date": "2024-01-20T12:00:00+00:00",
+      "message": "main: final touch",
+      "files_changed": 1,
+      "files": [
+        {
+          "path": "src/main.py",
+          "status": "M",
+          "insertions": 1,
+          "deletions": 1
+        }
+      ],
+      "insertions": 1,
+      "deletions": 1,
+      "lane": 0,
+      "x": 12,
+      "y": -9
+    }
+  ],
+  "paths": [
+    {
+      "name": "feature",
+      "tip": "bf5e9dd908712c2698b34d261ca54922a22d1035",
+      "tip_short": "bf5e9dd",
+      "lane": 1,
+      "is_head": false
+    },
+    {
+      "name": "main",
+      "tip": "bce09a902c8d5eeaf9660de4dcff8e94e0d13407",
+      "tip_short": "bce09a9",
+      "lane": 0,
+      "is_head": true
+    }
+  ],
+  "ghosts": [
+    {
+      "path": "temp.txt",
+      "born_commit": "8b6fa43275a050c194d9d264d0d6cad905cb9362",
+      "born_date": "2024-01-03T12:00:00+00:00",
+      "died_commit": "6f6e20dc69b011bb63fe84f4185a7db41a4537ea",
+      "died_date": "2024-01-05T12:00:00+00:00",
+      "died_by": "Bob Tomb",
+      "lifespan_days": 2,
+      "lifespan_commits": 1,
+      "how": "deleted",
+      "x": 64,
+      "y": 980
+    },
+    {
+      "path": "legacy.py",
+      "born_commit": "137c1ba0fe69c494bce7b4c5725b618461cf6f10",
+      "born_date": "2024-01-08T12:00:00+00:00",
+      "died_commit": "b3961997eaf8f01da54210921aab04ddae03f09f",
+      "died_date": "2024-01-12T12:00:00+00:00",
+      "died_by": "Bob Tomb",
+      "lifespan_days": 4,
+      "lifespan_commits": 4,
+      "how": "deleted",
+      "x": 48,
+      "y": 414
+    },
+    {
+      "path": "src/login.py",
+      "born_commit": "1a97c1289a95c28d5c6b0ce894010365634026fb",
+      "born_date": "2024-01-01T12:00:00+00:00",
+      "died_commit": "b3961997eaf8f01da54210921aab04ddae03f09f",
+      "died_date": "2024-01-12T12:00:00+00:00",
+      "died_by": "Bob Tomb",
+      "lifespan_days": 11,
+      "lifespan_commits": 7,
+      "how": "deleted",
+      "x": 48,
+      "y": 414
+    },
+    {
+      "path": "phoenix.py",
+      "born_commit": "1fc7a62ca50dfc5059a8e82a97b9e707df103576",
+      "born_date": "2024-01-15T12:00:00+00:00",
+      "died_commit": "af2de15c6e4d9ec8884f138022df677987a02455",
+      "died_date": "2024-01-16T12:00:00+00:00",
+      "died_by": "Bob Tomb",
+      "lifespan_days": 1,
+      "lifespan_commits": 1,
+      "how": "deleted",
+      "x": 29,
+      "y": 170
+    }
+  ]
+}
