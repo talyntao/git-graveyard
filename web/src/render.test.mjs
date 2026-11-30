@@ -783,3 +783,133 @@ test('lanternPosition handles empty model', () => {
   // Center: x=0, y=0
   deepEqual(pos, { x: 0, y: 0 }, 'should return origin for empty model');
 });
+
+// Import replayVisibility and replayStepCount for testing
+import { replayVisibility, replayStepCount } from './render.js';
+
+// Test replayStepCount
+test('replayStepCount returns tombstone count', () => {
+  const model1 = { tombstones: [] };
+  strictEqual(replayStepCount(model1), 0, 'empty model should have 0 steps');
+  
+  const model2 = { tombstones: [{ hash: 'a' }, { hash: 'b' }, { hash: 'c' }] };
+  strictEqual(replayStepCount(model2), 3, 'should return tombstone count');
+});
+
+// Test replayVisibility
+test('replayVisibility at step 0 shows exactly first stone and no ghosts', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 100, y: 200 },
+      { hash: 'bbb', x: 150, y: 150 },
+      { hash: 'ccc', x: 200, y: 100 }
+    ],
+    ghosts: [
+      { path: 'file.txt', died_commit: 'bbb', died_date: '2024-01-02T12:00:00+00:00' }
+    ]
+  };
+  
+  const result = replayVisibility(model, 0);
+  
+  deepEqual(result.stones, new Set([0]), 'step 0 should show only stone at index 0');
+  deepEqual(result.ghosts, new Set(), 'step 0 should show no ghosts');
+});
+
+test('replayVisibility at final step shows all stones and ghosts', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 100, y: 200 },
+      { hash: 'bbb', x: 150, y: 150 },
+      { hash: 'ccc', x: 200, y: 100 }
+    ],
+    ghosts: [
+      { path: 'file1.txt', died_commit: 'aaa', died_date: '2024-01-01T12:00:00+00:00' },
+      { path: 'file2.txt', died_commit: 'bbb', died_date: '2024-01-02T12:00:00+00:00' },
+      { path: 'file3.txt', died_commit: 'ccc', died_date: '2024-01-03T12:00:00+00:00' }
+    ]
+  };
+  
+  const result = replayVisibility(model, 2); // final step (index 2)
+  
+  deepEqual(result.stones, new Set([0, 1, 2]), 'final step should show all stones');
+  deepEqual(result.ghosts, new Set([0, 1, 2]), 'final step should show all ghosts');
+});
+
+test('replayVisibility ghost appears at its death commit step', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 100, y: 200 },
+      { hash: 'bbb', x: 150, y: 150 },  // dies here
+      { hash: 'ccc', x: 200, y: 100 }
+    ],
+    ghosts: [
+      { path: 'file.txt', died_commit: 'bbb', died_date: '2024-01-02T12:00:00+00:00' }
+    ]
+  };
+  
+  // Ghost should not be visible at step 0 or 1
+  const result0 = replayVisibility(model, 0);
+  deepEqual(result0.ghosts, new Set(), 'ghost not visible before death');
+  
+  const result1 = replayVisibility(model, 1);
+  deepEqual(result1.ghosts, new Set([0]), 'ghost visible at death step');
+  
+  const result2 = replayVisibility(model, 2);
+  deepEqual(result2.ghosts, new Set([0]), 'ghost still visible after death');
+});
+
+test('replayVisibility step clamping works', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 100, y: 200 },
+      { hash: 'bbb', x: 150, y: 150 }
+    ],
+    ghosts: []
+  };
+  
+  // Negative step should be clamped to 0
+  const resultNeg = replayVisibility(model, -5);
+  deepEqual(resultNeg.stones, new Set([0]), 'negative step clamped to 0');
+  
+  // Step beyond model length should be clamped to last index
+  const resultOver = replayVisibility(model, 100);
+  deepEqual(resultOver.stones, new Set([0, 1]), 'overstep clamped to last index');
+});
+
+test('replayVisibility with ghost whose died_commit not in model is visible only at final step', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 100, y: 200 },
+      { hash: 'bbb', x: 150, y: 150 }
+    ],
+    ghosts: [
+      { path: 'missing.txt', died_commit: 'nonexistent', died_date: '2024-01-02T12:00:00+00:00' }
+    ]
+  };
+  
+  // Ghost should not be visible at step 0
+  const result0 = replayVisibility(model, 0);
+  deepEqual(result0.ghosts, new Set(), 'ghost not visible before final step');
+  
+  // Ghost should be visible only at final step
+  const result1 = replayVisibility(model, 1);
+  deepEqual(result1.ghosts, new Set([0]), 'ghost visible only at final step');
+});
+
+test('replayVisibility is deterministic - same input gives same output', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 100, y: 200 },
+      { hash: 'bbb', x: 150, y: 150 }
+    ],
+    ghosts: [
+      { path: 'file.txt', died_commit: 'aaa', died_date: '2024-01-01T12:00:00+00:00' }
+    ]
+  };
+  
+  const result1 = replayVisibility(model, 1);
+  const result2 = replayVisibility(model, 1);
+  
+  deepEqual(result1.stones, result2.stones, 'same step gives same stones');
+  deepEqual(result1.ghosts, result2.ghosts, 'same step gives same ghosts');
+});

@@ -578,16 +578,26 @@ function getMistTile() {
 
 /**
  * Compute lantern position
- * If view.selectedHash matches a tombstone, return its (x, y).
+ * When replaying (view.replayStep is a number), prefer the current step's stone.
+ * Otherwise, if view.selectedHash matches a tombstone, return its (x, y).
  * Otherwise, return the center of the map bounds.
- * @param {{camX: number, camY: number}} view - view with camera
+ * @param {{camX: number, camY: number, replayStep: number|null, selectedHash: string|null}} view - view with camera and replay state
  * @param {Object} model - graveyard model with tombstones array
  * @returns {{x: number, y: number}} - lantern world coordinates
  */
 export function lanternPosition(view, model) {
+  // When replaying, prefer the current step's stone
+  const tombstones = model.tombstones || [];
+  if (view.replayStep != null && view.replayStep >= 0 && view.replayStep < tombstones.length) {
+    const stone = tombstones[view.replayStep];
+    if (stone) {
+      return { x: stone.x, y: stone.y };
+    }
+  }
+  
   // If selectedHash is set and matches a tombstone, use that stone's position
   if (view.selectedHash) {
-    const stone = (model.tombstones || []).find(t => t.hash === view.selectedHash);
+    const stone = tombstones.find(t => t.hash === view.selectedHash);
     if (stone) {
       return { x: stone.x, y: stone.y };
     }
@@ -638,11 +648,13 @@ export function mistOffset(timeMs) {
  * @param {Object} model - graveyard model
  * @param {number} x - screen X position
  * @param {number} y - screen Y position (base)
- * @param {{camX: number, camY: number, selectedHash: string, hoverHash: string, litLanes: Set, litStones: Set}} view - view with camera and selection info
+ * @param {{camX: number, camY: number, selectedHash: string, hoverHash: string, litLanes: Set, litStones: Set, replayStep: number|null, replayProgress: number}} view - view with camera and selection info
+ * @param {number} scale - scale factor for height (1.0 for full height, 0.2-1.0 for rise animation)
  */
-function paintStone(ctx, tombstone, model, x, y, view) {
+function paintStone(ctx, tombstone, model, x, y, view, scale = 1) {
   const width = 40;
-  const height = stoneHeightPx(tombstone);
+  const baseHeight = stoneHeightPx(tombstone);
+  const height = baseHeight * scale;
   const style = pickStoneStyle(tombstone, model);
   const aging = agingParams(tombstone, model);
   const lane = tombstone.lane ?? 0;
@@ -948,8 +960,21 @@ export function paintScene(ctx, model, view) {
   }
   
   // Draw branch paths BEFORE tombstones (paths run under the stones)
+  // During replay, only draw paths when both endpoints are visible
   const pathEdges = buildPathEdges(model);
+  const isReplaying = view.replayStep != null && view.replayStep >= 0;
+  const visibleStonesSet = isReplaying ? replayVisibility(model, view.replayStep).stones : null;
+  
   for (const edge of pathEdges) {
+    // Find the topo indices of from and to stones
+    const fromIndex = model.tombstones.findIndex(t => t.hash === edge.from.hash);
+    const toIndex = model.tombstones.findIndex(t => t.hash === edge.to.hash);
+    
+    // During replay, only draw path if both endpoints are visible
+    if (isReplaying && (!visibleStonesSet.has(fromIndex) || !visibleStonesSet.has(toIndex))) {
+      continue;
+    }
+    
     // Convert to screen coordinates
     const fromScreen = { x: edge.from.x - camX, y: edge.from.y - camY };
     const toScreen = { x: edge.to.x - camX, y: edge.to.y - camY };
@@ -964,23 +989,65 @@ export function paintScene(ctx, model, view) {
   }
   
   // Draw branch labels at tip stones (above stones)
-  drawBranchLabels(ctx, model, { camX, camY });
+  // Only draw labels when the tip stone is visible
+  if (isReplaying) {
+    drawBranchLabels(ctx, model, { camX, camY }, visibleStonesSet, tombstones);
+  } else {
+    drawBranchLabels(ctx, model, { camX, camY }, null, tombstones);
+  }
   
   // Draw tombstones AFTER the ground and paths
-  // Tombstones are at model coordinates (x, y), need to convert to screen
-  for (const stone of model.tombstones || []) {
+  const tombstones = model.tombstones || [];
+  
+  for (let i = 0; i < tombstones.length; i++) {
+    const stone = tombstones[i];
     const screenX = stone.x - camX;
     const screenY = stone.y - camY;
     
     // Only draw if within viewport (with padding)
-    if (screenX >= -50 && screenX <= width + 50 &&
-        screenY >= -50 && screenY <= height + 50) {
-      paintStone(ctx, stone, model, screenX, screenY, view);
+    if (screenX < -50 || screenX > width + 50 ||
+        screenY < -50 || screenY > height + 50) {
+      continue;
     }
+    
+    // During replay, only draw stones that are visible
+    if (isReplaying && !visibleStonesSet.has(i)) {
+      continue;
+    }
+    
+    // Compute scale for this stone
+    let scale = 1;
+    // If this is the current step, apply rise animation
+    if (isReplaying && i === view.replayStep && view.replayProgress != null) {
+      // Scale from 0.2 (at step start) to 1 (at step end)
+      scale = 0.2 + view.replayProgress * 0.8;
+    }
+    
+    paintStone(ctx, stone, model, screenX, screenY, view, scale);
   }
   
   // Draw ghosts AFTER tombstones
-  paintGhosts(ctx, model, { camX, camY, time, view });
+  const ghosts = model.ghosts || [];
+  const visibleGhostsSet = isReplaying ? replayVisibility(model, view.replayStep).ghosts : null;
+  
+  for (let i = 0; i < ghosts.length; i++) {
+    const ghost = ghosts[i];
+    const screenX = ghost.x - camX;
+    const screenY = ghost.y - camY;
+    
+    // Only draw if within viewport (with padding)
+    if (screenX < -50 || screenX > width + 50 ||
+        screenY < -50 || screenY > height + 50) {
+      continue;
+    }
+    
+    // During replay, only draw ghosts that are visible
+    if (isReplaying && !visibleGhostsSet.has(i)) {
+      continue;
+    }
+    
+    paintGhost(ctx, ghost, model, screenX, screenY, ghostScale(ghost, model), time, 0, 0);
+  }
   
   // === LIGHT POOLS (painted AFTER stones and ghosts) ===
   // Save context for composite operation
@@ -1070,6 +1137,58 @@ export function paintScene(ctx, model, view) {
   }
   
   ctx.globalAlpha = 1.0; // Reset
+}
+
+/**
+ * Compute visibility for a specific replay step
+ * @param {Object} model - graveyard model with tombstones and ghosts arrays
+ * @param {number} step - replay step index (0-based, clamped to [0, tombstones.length-1])
+ * @returns {{stones: Set<number>, ghosts: Set<number>}} - sets of visible indices
+ */
+export function replayVisibility(model, step) {
+  const tombstones = model.tombstones || [];
+  const ghosts = model.ghosts || [];
+  
+  // Clamp step to valid range
+  const clampedStep = Math.max(0, Math.min(step, tombstones.length - 1));
+  
+  const visibleStones = new Set();
+  const visibleGhosts = new Set();
+  
+  // Stones with topo index <= clampedStep are visible
+  for (let i = 0; i <= clampedStep; i++) {
+    visibleStones.add(i);
+  }
+  
+  // Ghosts are visible when their died_commit's topo index <= clampedStep
+  // A ghost whose died_commit is not in the model is visible only at the final step
+  for (let i = 0; i < ghosts.length; i++) {
+    const ghost = ghosts[i];
+    const diedCommit = ghost.died_commit;
+    
+    // Find the topo index of the died_commit
+    const diedIndex = tombstones.findIndex(t => t.hash === diedCommit);
+    
+    if (diedIndex === -1) {
+      // Ghost's died_commit is not in the model - visible only at final step
+      if (clampedStep === tombstones.length - 1) {
+        visibleGhosts.add(i);
+      }
+    } else if (diedIndex <= clampedStep) {
+      visibleGhosts.add(i);
+    }
+  }
+  
+  return { stones: visibleStones, ghosts: visibleGhosts };
+}
+
+/**
+ * Compute the number of steps in a replay
+ * @param {Object} model - graveyard model with tombstones array
+ * @returns {number} - number of tombstones (steps)
+ */
+export function replayStepCount(model) {
+  return (model.tombstones || []).length;
 }
 
 /**
@@ -1193,20 +1312,25 @@ function drawPathEdge(ctx, from, to) {
  * @param {CanvasRenderingContext2D} ctx - canvas context
  * @param {Object} model - graveyard model with paths array
  * @param {{camX: number, camY: number}} view - camera offset
+ * @param {Set<number>|null} visibleStonesSet - optional set of visible stone indices (for replay mode)
+ * @param {Array} tombstones - array of tombstones (for lookup)
  */
-function drawBranchLabels(ctx, model, view) {
+function drawBranchLabels(ctx, model, view, visibleStonesSet = null, tombstones = []) {
   const { camX, camY } = view;
-  const stoneMap = new Map();
-  
-  // Build hash -> stone map
-  for (const stone of model.tombstones || []) {
-    stoneMap.set(stone.hash, stone);
-  }
   
   // For each path, draw label at the tip
   for (const path of model.paths || []) {
-    const tipStone = stoneMap.get(path.tip);
+    // Find the tip stone
+    const tipStone = tombstones.find(t => t.hash === path.tip);
     if (!tipStone) continue;
+    
+    // During replay, only draw if the tip stone is visible
+    if (visibleStonesSet !== null && visibleStonesSet.size > 0) {
+      const tipIndex = tombstones.findIndex(t => t.hash === path.tip);
+      if (!visibleStonesSet.has(tipIndex)) {
+        continue;
+      }
+    }
     
     // Screen position
     const screenX = tipStone.x - camX;

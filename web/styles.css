@@ -164,6 +164,23 @@ h2 {
   gap: 8px;
 }
 
+/* Replay caption - below replay controls, showing current step's commit subject */
+#replay-caption {
+  position: absolute;
+  top: 56px;
+  left: 16px;
+  font-size: 12px;
+  color: #8A9B98;
+  background-color: rgba(30, 42, 36, 0.9);
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid #3F4A3D;
+  max-width: 280px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* Legend - bottom left, above minimap */
 #legend {
   bottom: 16px;

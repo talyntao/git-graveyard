@@ -15,11 +15,9 @@ let state = {
   litStones: new Set(), // stones whose detail cards have been opened
   litLanes: new Set(),  // lanes whose stones have been revealed
   replay: {
-    enabled: false,
-    step: -1, // -1 = live mode
     playing: false,
-    lastFrameTime: 0,
-    stepInterval: 450 // ms per step
+    step: 0,          // current step index
+    stepStartedAt: 0  // timestamp when current step started
   },
   dataset: 'example' // 'example' or 'fixture'
 };
@@ -53,7 +51,8 @@ let view = {
   selectedGhost: null,
   litStones: new Set(),
   litLanes: new Set(),
-  replayStep: -1
+  replayStep: null,
+  replayProgress: 0
 };
 
 // Track pointer position for hover detection
@@ -444,7 +443,10 @@ function toggleReplay() {
   
   if (state.replay.playing) {
     replayPlayButton.textContent = '⏸ Pause';
-    state.replay.lastFrameTime = performance.now();
+    // Set stepStartedAt to current time if not already set (first frame)
+    if (state.replay.stepStartedAt === 0) {
+      state.replay.stepStartedAt = performance.now();
+    }
   } else {
     replayPlayButton.textContent = '▶ Play';
   }
@@ -454,8 +456,26 @@ function restartReplay() {
   if (!state.model) return;
   
   state.replay.playing = false;
-  state.replay.step = -1;
+  state.replay.step = 0;
+  state.replay.stepStartedAt = 0;
   replayPlayButton.textContent = '▶ Play';
+}
+
+// Update replay caption in the UI
+function updateReplayCaption() {
+  const caption = document.getElementById('replay-caption');
+  if (!caption || !state.model) return;
+  
+  const tombstones = state.model.tombstones || [];
+  
+  if (state.replay.step >= 0 && state.replay.step < tombstones.length) {
+    const currentStone = tombstones[state.replay.step];
+    if (currentStone) {
+      caption.textContent = currentStone.message;
+    }
+  } else {
+    caption.textContent = '';
+  }
 }
 
 // Main animation loop
@@ -482,7 +502,15 @@ function animate(timestamp) {
   view.selectedGhost = state.selectedGhost;
   view.litStones = state.litStones;
   view.litLanes = state.litLanes || new Set();
-  view.replayStep = state.replay.step;
+  
+  // Update replayStep and replayProgress in view
+  if (state.replay.step >= 0) {
+    view.replayStep = state.replay.step;
+    view.replayProgress = state.replayProgress || 0;
+  } else {
+    view.replayStep = null;
+    view.replayProgress = 0;
+  }
   
   // Paint scene
   paintScene(ctx, state.model, view);
@@ -498,22 +526,34 @@ function animate(timestamp) {
 function handleReplay(timestamp, delta) {
   if (!state.model) return;
   
-  const stepTime = state.replay.lastFrameTime + state.replay.stepInterval;
-  if (timestamp < stepTime) return;
-  
-  state.replay.lastFrameTime = timestamp;
-  
-  // Advance step
   const tombstones = state.model.tombstones || [];
-  if (state.replay.step === -1) {
-    state.replay.step = 0;
-  } else if (state.replay.step < tombstones.length - 1) {
-    state.replay.step++;
-  } else {
-    // End of replay
-    state.replay.playing = false;
-    state.replay.step = -1; // Go back to live mode
-    replayPlayButton.textContent = '▶ Play';
+  
+  // Calculate progress within current step
+  // stepStartedAt is set when we start playing or when we first enter a step
+  if (state.replay.stepStartedAt === 0) {
+    state.replay.stepStartedAt = timestamp;
+  }
+  
+  const timeInStep = timestamp - state.replay.stepStartedAt;
+  const progress = Math.min(timeInStep / 450, 1); // 450ms per step
+  state.replayProgress = progress;
+  
+  // If we've completed this step, advance to the next
+  if (progress >= 1) {
+    // Advance step
+    if (state.replay.step < tombstones.length - 1) {
+      state.replay.step++;
+      state.replay.stepStartedAt = timestamp;
+    } else {
+      // End of replay - show full yard
+      state.replay.playing = false;
+      state.replay.step = -1; // Back to live mode
+      state.replay.stepStartedAt = 0;
+      state.replayProgress = 0;
+      replayPlayButton.textContent = '▶ Play';
+      updateReplayCaption();
+      return;
+    }
   }
   
   // Move camera to current step's stone if in replay
@@ -533,6 +573,8 @@ function handleReplay(timestamp, delta) {
       state.camera = clampCamera(state.camera, bounds, view.width, view.height);
     }
   }
+  
+  updateReplayCaption();
 }
 
 function paintMinimap() {
