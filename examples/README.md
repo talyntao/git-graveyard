@@ -1,6 +1,6 @@
 # Example Graveyard Data
 
-This directory contains pre-generated graveyard data for demonstration.
+The pre-generated graveyard data for the shipped demo lives in `web/data/`; this directory holds only this provenance note.
 
 ## Provenance
 

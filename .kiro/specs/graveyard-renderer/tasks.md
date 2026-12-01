@@ -9,7 +9,7 @@
 > wins. Prototype code is a reference only — re-implement from the
 > specs, do not copy it.
 
-- [ ] 1. App shell + camera + ground: `web/index.html` (canvas,
+- [x] 1. App shell + camera + ground: `web/index.html` (canvas,
       detail region, keeper panel region, minimap canvas, replay
       controls, legend region), `web/styles.css` (Palette A chrome,
       bone text, no external assets), `web/src/main.js` (fetch the
@@ -21,26 +21,26 @@
       `web/data/fixture-graveyard.json` via the pipeline from the
       fixture repo and add the dataset toggle (example / fixture).
       Camera unit tests. (Req 1, 2, 3)
-- [ ] 2. Tombstones: the six parametric silhouettes + aging filter in
+- [x] 2. Tombstones: the six parametric silhouettes + aging filter in
       `render.js`; pure helpers `pickStoneStyle`, `stoneHeightPx`,
       `agingParams` (height ∝ commit size capped, era band by topo
       tertile, tilt/moss/chips/crack/desaturation by neglect); lane
       tints; merge plum accent; author-initial glyphs; no real text
       on stones. Unit tests for the helpers (determinism, height
       monotonic + capped, era bands). (Req 4)
-- [ ] 3. Branch paths: dashed gravel curves from each stone to its
+- [x] 3. Branch paths: dashed gravel curves from each stone to its
       present parents, branch-blue label markers, branch name labels
       at tip stones in bone text. (Req 5)
-- [ ] 4. Ghosts: bedsheet ghost painter (dome, wavy hem, two dark
+- [x] 4. Ghosts: bedsheet ghost painter (dome, wavy hem, two dark
       eyes, `#6E9F81` glow), `ghostScale` from the dying commit's
       file deletions, sine bob/drift in the render loop. (Req 6)
-- [ ] 5. Light, mist, value layering: radial lantern glow following
+- [x] 5. Light, mist, value layering: radial lantern glow following
       the focus/selected stone, hover candle glow (selection = light
       change, no outline box), `#FF7A00` reserved for interactive
       elements, one seamless drifting mist layer (offscreen tile,
       looping offset), distance darkening/bluing away from the
       lantern. (Req 7)
-- [ ] 6. Detail card + epitaphs: `web/src/detail.js` — stone card
+- [x] 6. Detail card + epitaphs: `web/src/detail.js` — stone card
       (epitaph headline, "survived by" author, date, "family plot"
       parent hashes, "autopsy report" diffstat) and ghost card
       (path, born/died, burier, lifespan, null-birth phrasing);
@@ -49,16 +49,16 @@
       hit-testing (stones before ghosts); opening a stone lights its
       candle and restores its plot's full color (plots start muted;
       in-memory lit set). Unit tests for `epitaphFor`. (Req 8)
-- [ ] 7. History replay: Play/Pause/Restart controls; pure
+- [x] 7. History replay: Play/Pause/Restart controls; pure
       `replayVisibility(model, step)` (stones by topo index, ghosts
       appear at their death commit's step); lantern follows the
       current stone; stones rise with a short animation as they
       appear; leaving replay restores the full yard. Unit tests for
       `replayVisibility`. (Req 9)
-- [ ] 8. Minimap: aged-paper plot map — lane-tinted dot per stone,
+- [x] 8. Minimap: aged-paper plot map — lane-tinted dot per stone,
       branch section labels, viewport rectangle, orange lantern
       icon; click-to-center (clamped). (Req 10)
-- [ ] 9. Keeper panel + legend + smoke: wire the panel to
+- [x] 9. Keeper panel + legend + smoke: wire the panel to
       `createKeeper(model)` from Spec #2 (question in → answer
       verbatim), suggestion chips computed from the model (first
       ghost's death question, most-touched file's who-changed

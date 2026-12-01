@@ -8,7 +8,7 @@
 > with it, `DESIGN.md` wins. Prototype code is a reference only —
 > re-implement from the specs, do not copy it.
 
-- [ ] 1. Scaffold `web/src/keeper.js`: root `package.json`
+- [x] 1. Scaffold `web/src/keeper.js`: root `package.json`
       (`"type": "module"`, no deps); `createKeeper(model)` with
       `answer()` / `capabilities()`; the empty-yard answer; the
       fallback answer interpolating the capability list; a router
@@ -17,7 +17,7 @@
       (gibberish/empty input → fallback), empty model → empty-yard
       answer, determinism (same question twice → same string).
       (Req 1, 2.2, 2.3, 7)
-- [ ] 2. Entity resolution + death/burial intents: token extraction
+- [x] 2. Entity resolution + death/burial intents: token extraction
       (quoted span, else verb-phrase remainder), `resolveGhost`
       (exact > basename > substring-longest, path-ascending ties),
       when-did-die and who-buried handlers with literal facts
@@ -26,12 +26,12 @@
       answer. Unit tests on a hand-built mini model covering:
       exact/basename/substring precedence, unknown path, still-living
       path, null-birth ghost. (Req 2.1a–b, 3, 4)
-- [ ] 3. Activity intents: who-changed-most (per-author tombstone
+- [x] 3. Activity intents: who-changed-most (per-author tombstone
       counts over `files[]` path-fragment matches, name-ascending
       tie-break, no-match answer) and most-active-author (tombstone
       histogram). Unit tests: fragment counting, tie-break,
       fragment with no matches. (Req 2.1c, 2.1g, 5)
-- [ ] 4. Superlatives, counts, and the fixture acceptance suite:
+- [x] 4. Superlatives, counts, and the fixture acceptance suite:
       oldest/newest commit (date min/max, topo tie-break), died-young
       top-5 (known lifespans only, unknown-age note), how-many
       commits/ghosts/branches, branch list. Then the end-to-end

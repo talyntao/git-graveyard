@@ -11,7 +11,7 @@
 > Ordering: start this spec ONLY after Spec #3 (renderer) task 9 is
 > committed — task 1 regenerates the shipped example from the FINAL HEAD.
 
-- [ ] 1. Regenerate the shipped example from the final HEAD: run the
+- [x] 1. Regenerate the shipped example from the final HEAD: run the
       Spec #1 pipeline (`node tools/pipeline/generate.mjs . web/data/graveyard.json`,
       node at `~/.local/bin`, no `--max-commits` cap) on this repo at
       the final HEAD; confirm `meta.truncated` is false and the commit
@@ -24,7 +24,7 @@
       (old HEAD `715ece53cc85…`, 13 commits, 2026-11-29). Verify the
       regenerated model loads via the dataset toggle (no errors).
       (Req 1)
-- [ ] 2. Verify the README run instructions end-to-end: start
+- [x] 2. Verify the README run instructions end-to-end: start
       `python3 -m http.server` in `web/`, `curl` the page and both
       dataset JSON files (all HTTP 200, both datasets valid JSON),
       confirm the served page DOM contains the replay controls,
@@ -34,7 +34,7 @@
       accurate sections; do not add claims the app does not meet (no
       build step, no network beyond the dataset fetch, Keeper is
       local templates only). (Req 2)
-- [ ] 3. Dual-dataset smoke gate + final consistency sweep: run
+- [x] 3. Dual-dataset smoke gate + final consistency sweep: run
       `web/src/smoke.test.mjs` over BOTH the regenerated shipped
       example and the fixture yard and record the per-dataset draw-op
       counts; run the full suite (`node --test
