@@ -5,7 +5,7 @@ The pre-generated graveyard data for the shipped demo lives in `web/data/`; this
 ## Provenance
 
 The `web/data/graveyard.json` file in the shipped demo was generated from the
-git-graveyard repository itself (`/home/talyn/kiroween/git-graveyard`).
+git-graveyard repository itself (`talyntao/git-graveyard`).
 
 - **HEAD commit:** `7813ce0e369aa6d1867c797bf9eb16265ec8a0aa`
 - **Generated:** 2026-12-01T00:48:42.369Z
@@ -18,7 +18,7 @@ The example data is generated at build time by the same pipeline. To regenerate
 it, run:
 
 ```bash
-~/.local/bin/node tools/pipeline/generate.mjs /home/talyn/kiroween/git-graveyard web/data/graveyard.json
+~/.local/bin/node tools/pipeline/generate.mjs talyntao/git-graveyard web/data/graveyard.json
 ```
 
 The generated file is **never hand-edited**. It is produced automatically from
