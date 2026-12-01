@@ -1,6 +1,6 @@
 // Main entry point - boot, state, input, loop
 import { mapBounds, clampCamera, worldToScreen, screenToWorld } from './walk.js';
-import { paintScene, PALETTE, LANE_TINTS, lanternPosition } from './render.js';
+import { paintScene, PALETTE, LANE_TINTS, lanternPosition, worldToMinimap } from './render.js';
 import { createKeeper } from './keeper.js';
 import { buildStoneCard, buildGhostCard, renderCard } from './detail.js';
 
