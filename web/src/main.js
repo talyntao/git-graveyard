@@ -351,12 +351,20 @@ function updateHoverState(screenX, screenY) {
   pointerPosition = { x: screenX, y: screenY };
 }
 
-// Click handling
+// Click handling - returns true if click was handled (e.g., replay resume), false otherwise
 function onClick(e) {
   if (e.target.closest('.panel') || 
       e.target.closest('button') || 
       e.target.closest('input')) {
-    return;
+    return false;
+  }
+  
+  // Check if replay should resume (paused at middle step)
+  if (state.replay.playing === false && 
+      state.replay.step > 0 && 
+      state.replay.step < (state.model?.tombstones?.length || 0) - 1) {
+    toggleReplay();
+    return true;
   }
   
   const hit = hitTest(e.clientX, e.clientY);
@@ -374,17 +382,20 @@ function onClick(e) {
     
     // Show detail card using detail.js
     showStoneDetail(hit.stone);
+    return true;
   } else if (hit.ghost) {
     state.selectedGhost = hit.ghost;
     state.selectedStone = null;
     
     // Show ghost detail using detail.js
     showGhostDetail(hit.ghost);
+    return true;
   } else {
     state.selectedStone = null;
     state.selectedGhost = null;
     view.hoverHash = null; // Clear hover hash on click outside
     hideDetailPanel();
+    return true;
   }
 }
 
