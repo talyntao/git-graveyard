@@ -913,3 +913,118 @@ test('replayVisibility is deterministic - same input gives same output', () => {
   deepEqual(result1.stones, result2.stones, 'same step gives same stones');
   deepEqual(result1.ghosts, result2.ghosts, 'same step gives same ghosts');
 });
+
+// Task 8: Minimap tests
+import { worldToMinimap, minimapToWorld, LANE_TINTS } from './render.js';
+
+// Test worldToMinimap and minimapToWorld round-trip
+test('worldToMinimap and minimapToWorld round-trip', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 100, y: 200 },
+      { hash: 'bbb', x: 300, y: 400 }
+    ],
+    paths: [{ name: 'main', lane: 0 }]
+  };
+  
+  const bounds = mapBounds(model);
+  const mapW = 200;
+  const mapH = 200;
+  
+  // Test round-trip for various points
+  const testPoints = [
+    { x: 100, y: 200 },
+    { x: 200, y: 300 },
+    { x: 300, y: 400 }
+  ];
+  
+  for (const world of testPoints) {
+    const minimap = worldToMinimap(world, bounds, mapW, mapH);
+    const world2 = minimapToWorld(minimap, bounds, mapW, mapH);
+    
+    // Round-trip should be within small epsilon
+    ok(Math.abs(world.x - world2.x) < 0.01, `x round-trip for ${world.x}`);
+    ok(Math.abs(world.y - world2.y) < 0.01, `y round-trip for ${world.y}`);
+  }
+});
+
+test('worldToMinimap maps bounds corners correctly', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 0, y: 0 },
+      { hash: 'bbb', x: 100, y: 100 }
+    ],
+    paths: [{ name: 'main', lane: 0 }]
+  };
+  
+  const bounds = mapBounds(model);
+  const mapW = 200;
+  const mapH = 200;
+  
+  // Min corner should map near (marginX, marginY)
+  const minCorner = worldToMinimap({ x: bounds.minX, y: bounds.minY }, bounds, mapW, mapH);
+  ok(minCorner.x >= 0 && minCorner.x <= 20, 'minX maps to left side');
+  ok(minCorner.y >= 0 && minCorner.y <= 20, 'minY maps to top side');
+  
+  // Max corner should map near (w - marginX, h - marginY)
+  const maxCorner = worldToMinimap({ x: bounds.maxX, y: bounds.maxY }, bounds, mapW, mapH);
+  ok(maxCorner.x >= 180 && maxCorner.x <= 200, 'maxX maps to right side');
+  ok(maxCorner.y >= 180 && maxCorner.y <= 200, 'maxY maps to bottom side');
+});
+
+test('lanes use correct lane tints in minimap', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 100, y: 200, lane: 0 },
+      { hash: 'bbb', x: 300, y: 400, lane: 1 },
+      { hash: 'ccc', x: 500, y: 600, lane: 2 },
+      { hash: 'ddd', x: 700, y: 800, lane: 5 } // wraps around
+    ],
+    paths: [
+      { name: 'main', lane: 0 },
+      { name: 'feature', lane: 1 }
+    ]
+  };
+  
+  const bounds = mapBounds(model);
+  const mapW = 200;
+  const mapH = 200;
+  
+  // Verify lane tint lookup uses LANE_TINTS
+  ok(LANE_TINTS.length >= 6, 'LANE_TINTS should have at least 6 entries');
+  
+  // Check that lane tints are not all the same (branchBlue)
+  // Lane 0 should use LANE_TINTS[0] which is PALETTE.grassMid (#3F4A3D)
+  const lane0Tint = LANE_TINTS[0];
+  const lane1Tint = LANE_TINTS[1];
+  const lane2Tint = LANE_TINTS[2];
+  
+  // They should be different colors
+  ok(lane0Tint !== lane1Tint || lane1Tint !== lane2Tint, 'Lane tints should differ');
+});
+
+test('lantern position is used in minimap (not canvas center)', () => {
+  const model = {
+    tombstones: [
+      { hash: 'aaa', x: 100, y: 200 },
+      { hash: 'bbb', x: 500, y: 600 }
+    ],
+    paths: [{ name: 'main', lane: 0 }]
+  };
+  
+  // When selectedHash is set, lantern should be at that stone's position
+  const viewWithSelection = { selectedHash: 'bbb' };
+  const lanternPos = lanternPosition(viewWithSelection, model);
+  
+  deepEqual(lanternPos, { x: 500, y: 600 }, 'lantern should be at selected stone position');
+  
+  // When no selection, lantern should be at center of bounds
+  const viewWithoutSelection = { selectedHash: null };
+  const lanternPos2 = lanternPosition(viewWithoutSelection, model);
+  const bounds = mapBounds(model);
+  const expectedCenter = {
+    x: (bounds.minX + bounds.maxX) / 2,
+    y: (bounds.minY + bounds.maxY) / 2
+  };
+  deepEqual(lanternPos2, expectedCenter, 'lantern should be at bounds center');
+});

@@ -1,6 +1,6 @@
 // Main entry point - boot, state, input, loop
 import { mapBounds, clampCamera, worldToScreen, screenToWorld } from './walk.js';
-import { paintScene, PALETTE, lanternPosition } from './render.js';
+import { paintScene, PALETTE, LANE_TINTS, lanternPosition } from './render.js';
 import { createKeeper } from './keeper.js';
 import { buildStoneCard, buildGhostCard, renderCard } from './detail.js';
 
@@ -577,69 +577,109 @@ function handleReplay(timestamp, delta) {
   updateReplayCaption();
 }
 
+/**
+ * Paint the minimap (surveyor's plot map)
+ * - Aged paper background (#F2E1C7)
+ * - One dot per stone in its lane tint
+ * - Branch section labels from paths[].name
+ * - Viewport rectangle (lantern orange)
+ * - Lantern as orange icon at the keeper's position
+ * - Click-to-center with clamped camera
+ */
 function paintMinimap() {
   if (!minimapCtx || !state.model) return;
   
   const w = 200;
   const h = 200;
   
-  // Clear
-  minimapCtx.fillStyle = '#F2E1C7'; // Bone (aged paper)
+  // Clear with aged paper background
+  minimapCtx.fillStyle = PALETTE.bone;
   minimapCtx.fillRect(0, 0, w, h);
   
   const bounds = mapBounds(state.model);
   
-  // Map model coords to minimap coords
-  const mapW = bounds.maxX - bounds.minX;
-  const mapH = bounds.maxY - bounds.minY;
-  const scale = Math.min(w / mapW, h / mapH);
-  
-  // Add margin for better framing
-  const marginX = (w - mapW * scale) / 2;
-  const marginY = (h - mapH * scale) / 2;
-  
+  // Map model coords to minimap coords (reuse helper from render.js)
   function toMinimap(x, y) {
-    return {
-      x: marginX + (x - bounds.minX) * scale,
-      y: marginY + (y - bounds.minY) * scale
-    };
+    return worldToMinimap({ x, y }, bounds, w, h);
   }
   
-  // Draw stones
-  const laneColors = {};
-  (state.model.paths || []).forEach((p, i) => {
-    laneColors[i] = PALETTE.branchBlue;
-  });
-  
+  // Draw stones - each dot uses its lane tint
   for (const stone of state.model.tombstones || []) {
     const pos = toMinimap(stone.x, stone.y);
-    const color = laneColors[stone.lane] || PALETTE.bone;
+    const lane = stone.lane ?? 0;
+    const color = LANE_TINTS[lane % LANE_TINTS.length] || PALETTE.grassMid;
     
     minimapCtx.fillStyle = color;
     minimapCtx.beginPath();
-    minimapCtx.arc(pos.x, pos.y, 3, 0, Math.PI * 2);
+    minimapCtx.arc(pos.x, pos.y, 2, 0, Math.PI * 2);
     minimapCtx.fill();
   }
   
-  // Draw viewport rectangle
-  const camPos = toMinimap(state.camera.x, state.camera.y);
-  const camPos2 = toMinimap(state.camera.x + view.width, state.camera.y + view.height);
+  // Draw branch section labels - label each lane's section with branch name
+  // Find which branches use each lane
+  const laneToBranch = new Map();
+  for (const path of state.model.paths || []) {
+    const lane = path.lane ?? 0;
+    // Only draw if we don't have a label for this lane yet (first branch on lane)
+    if (!laneToBranch.has(lane)) {
+      laneToBranch.set(lane, path.name);
+    }
+  }
+  
+  // Draw labels near the lane's stones
+  minimapCtx.fillStyle = PALETTE.bone;
+  minimapCtx.strokeStyle = PALETTE.branchBlue;
+  minimapCtx.lineWidth = 1;
+  minimapCtx.font = '10px monospace, system-ui, sans-serif';
+  minimapCtx.textAlign = 'left';
+  minimapCtx.textBaseline = 'top';
+  
+  // Draw a label for each lane that has a branch
+  for (const [lane, branchName] of laneToBranch) {
+    // Find the first stone in this lane for label placement
+    const laneStone = state.model.tombstones.find(s => (s.lane ?? 0) === lane);
+    if (laneStone) {
+      const pos = toMinimap(laneStone.x, laneStone.y);
+      // Offset label slightly above and left of the first stone in this lane
+      minimapCtx.fillText(branchName, pos.x - 15, pos.y - 12);
+      // Draw a small branch-blue marker line
+      minimapCtx.fillRect(pos.x - 15, pos.y - 10, 8, 1);
+    }
+  }
+  
+  // Draw viewport rectangle (current view in world coordinates)
+  const viewBounds = {
+    minX: state.camera.x,
+    minY: state.camera.y,
+    maxX: state.camera.x + view.width,
+    maxY: state.camera.y + view.height
+  };
+  
+  const camPos = toMinimap(viewBounds.minX, viewBounds.minY);
+  const camPos2 = toMinimap(viewBounds.maxX, viewBounds.maxY);
   
   minimapCtx.strokeStyle = PALETTE.lanternOrange;
-  minimapCtx.lineWidth = 2;
+  minimapCtx.lineWidth = 1.5;
   minimapCtx.strokeRect(
     Math.max(0, camPos.x),
     Math.max(0, camPos.y),
-    Math.min(w - camPos.x, camPos2.x - camPos.x),
-    Math.min(h - camPos.y, camPos2.y - camPos.y)
+    Math.min(w, camPos2.x) - Math.max(0, camPos.x),
+    Math.min(h, camPos2.y) - Math.max(0, camPos.y)
   );
   
-  // Draw lantern (camera center)
-  const centerX = w / 2;
-  const centerY = h / 2;
+  // Draw lantern at the actual keeper position (lanternPosition helper from render.js)
+  const keeperPos = lanternPosition(view, state.model);
+  const keeperMinimapPos = toMinimap(keeperPos.x, keeperPos.y);
+  
+  // Draw lantern as an orange icon (small diamond shape)
   minimapCtx.fillStyle = PALETTE.lanternOrange;
   minimapCtx.beginPath();
-  minimapCtx.arc(centerX, centerY, 4, 0, Math.PI * 2);
+  const lanternSize = 6;
+  minimapCtx.moveTo(keeperMinimapPos.x, keeperMinimapPos.y - lanternSize);
+  minimapCtx.lineTo(keeperMinimapPos.x + lanternSize, keeperMinimapPos.y);
+  minimapCtx.lineTo(keeperMinimapPos.x, keeperMinimapPos.y + lanternSize);
+  minimapCtx.lineTo(keeperMinimapPos.x - lanternSize, keeperMinimapPos.y);
+  minimapCtx.closePath();
   minimapCtx.fill();
 }
 
@@ -710,6 +750,38 @@ async function init() {
   if (datasetFixtureButton) {
     datasetFixtureButton.addEventListener('click', () => toggleDataset('fixture'));
   }
+  
+  // Minimap click handling
+  minimapCanvas.addEventListener('click', (e) => {
+    if (!state.model) return;
+    
+    // Get click position relative to minimap
+    const rect = minimapCanvas.getBoundingClientRect();
+    const clickX = e.clientX - rect.left;
+    const clickY = e.clientY - rect.top;
+    
+    // Convert minimap coordinates to world coordinates
+    const bounds = mapBounds(state.model);
+    const minimapW = 200;
+    const minimapH = 200;
+    
+    // Use the same transformation as paintMinimap
+    const scale = Math.min(minimapW / (bounds.maxX - bounds.minX), minimapH / (bounds.maxY - bounds.minY));
+    const mapWAdjusted = (bounds.maxX - bounds.minX) * scale;
+    const mapHAdjusted = (bounds.maxY - bounds.minY) * scale;
+    const marginX = (minimapW - mapWAdjusted) / 2;
+    const marginY = (minimapH - mapHAdjusted) / 2;
+    
+    const worldX = bounds.minX + (clickX - marginX) / scale;
+    const worldY = bounds.minY + (clickY - marginY) / scale;
+    
+    // Center camera on clicked position, clamped to bounds
+    const targetCamX = worldX - view.width / 2;
+    const targetCamY = worldY - view.height / 2;
+    
+    const newCamera = { x: targetCamX, y: targetCamY };
+    state.camera = clampCamera(newCamera, bounds, view.width, view.height);
+  });
   
   // Initial resize
   resizeCanvas();

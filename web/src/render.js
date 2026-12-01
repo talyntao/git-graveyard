@@ -1355,3 +1355,49 @@ function drawBranchLabels(ctx, model, view, visibleStonesSet = null, tombstones 
 
 // Export palette for tests
 export { PALETTE, LANE_TINTS };
+
+/**
+ * Transform world coordinates to minimap coordinates
+ * @param {{x: number, y: number}} world - world position
+ * @param {{minX: number, minY: number, maxX: number, maxY: number}} bounds - model bounds
+ * @param {number} mapW - minimap width
+ * @param {number} mapH - minimap height
+ * @returns {{x: number, y: number}} minimap position
+ */
+export function worldToMinimap(world, bounds, mapW, mapH) {
+  const scale = Math.min(mapW / (bounds.maxX - bounds.minX), mapH / (bounds.maxY - bounds.minY));
+  
+  // Add margin for better framing
+  const mapWAdjusted = (bounds.maxX - bounds.minX) * scale;
+  const mapHAdjusted = (bounds.maxY - bounds.minY) * scale;
+  const marginX = (mapW - mapWAdjusted) / 2;
+  const marginY = (mapH - mapHAdjusted) / 2;
+  
+  return {
+    x: marginX + (world.x - bounds.minX) * scale,
+    y: marginY + (world.y - bounds.minY) * scale
+  };
+}
+
+/**
+ * Transform minimap coordinates to world coordinates
+ * @param {{x: number, y: number}} minimap - minimap position
+ * @param {{minX: number, minY: number, maxX: number, maxY: number}} bounds - model bounds
+ * @param {number} mapW - minimap width
+ * @param {number} mapH - minimap height
+ * @returns {{x: number, y: number}} world position
+ */
+export function minimapToWorld(minimap, bounds, mapW, mapH) {
+  const scale = Math.min(mapW / (bounds.maxX - bounds.minX), mapH / (bounds.maxY - bounds.minY));
+  
+  // Add margin for better framing
+  const mapWAdjusted = (bounds.maxX - bounds.minX) * scale;
+  const mapHAdjusted = (bounds.maxY - bounds.minY) * scale;
+  const marginX = (mapW - mapWAdjusted) / 2;
+  const marginY = (mapH - mapHAdjusted) / 2;
+  
+  return {
+    x: bounds.minX + (minimap.x - marginX) / scale,
+    y: bounds.minY + (minimap.y - marginY) / scale
+  };
+}
