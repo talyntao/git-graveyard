@@ -6,17 +6,20 @@
 // Order: path intents first (specific), then superlatives, then counts.
 const INTENTS = [
   // 1. when-did-die
-  [/when did ([^?]+?) (?:die|died|perish)/i, 'when-did-die'],
-  [/when was ([^?]+?) (?:deleted|removed|killed)/i, 'when-did-die'],
+  [/when did ([^?]+?) (?:die|died|perish|pass away)/i, 'when-did-die'],
+  [/when was ([^?]+?) (?:deleted|removed|killed|buried)/i, 'when-did-die'],
+  [/when did ([^?]+?) get (?:deleted|removed)/i, 'when-did-die'],
   // 2. who-buried
   [/who (?:buried|killed|deleted|removed) ([^?]+)/i, 'who-buried'],
   // 3. who-changed-most
   [/who (?:changed|touched|edited) ([^?]+?) (?:the )?most/i, 'who-changed-most'],
-  // 4. oldest-commit
+  // 4. how-long-lived
+  [/how long did ([^?]+?) live/i, 'how-long-lived'],
+  // 5. oldest-commit
   [/^(?:what is the )?(?:oldest|first|earliest) commit/i, 'oldest-commit'],
-  // 5. newest-commit
+  // 6. newest-commit
   [/^(?:what is the )?(?:newest|latest|last|most recent) commit/i, 'newest-commit'],
-  // 6. died-young
+  // 7. died-young
   [/died young|short-lived|shortest-lived|youngest deaths/i, 'died-young'],
   // 7. count-commits
   [/how many commits/i, 'count-commits'],
@@ -86,7 +89,7 @@ function resolveGhost(token, ghosts) {
 }
 
 // Stop words to strip from end of token
-const STOP_WORDS = new Set(['die', 'died', 'perish', 'most']);
+const STOP_WORDS = new Set(['die', 'died', 'perish', 'most', 'file', 'files', 'away', 'get', 'got', 'pass', 'live', 'lived', 'buried', 'deleted', 'removed', 'killed']);
 
 // Extract path token from question (quoted span or verb-phrase remainder)
 function extractToken(question, intentName) {
@@ -96,13 +99,24 @@ function extractToken(question, intentName) {
     return quoted[1];
   }
 
-  // For path intents, extract from after the verb phrase to end of question
-  if (intentName === 'when-did-die') {
-    // Match "when did X die/died/perish" or "when was X deleted/removed/killed"
-    const m = question.match(/(?:when did|when was) (.+?)(?:\?|$)/i);
+  // Generic extraction for path intents
+  if (intentName === 'when-did-die' || intentName === 'who-buried' || intentName === 'how-long-lived') {
+    let pattern;
+    if (intentName === 'when-did-die') {
+      // Match "when did X ..." or "when was X ..." patterns
+      pattern = /(?:when did|when was) (.+?)(?:\?|$)/i;
+    } else if (intentName === 'who-buried') {
+      // Match "who buried/killed/deleted/removed X"
+      pattern = /who (?:buried|killed|deleted|removed) (.+?)(?:\?|$)/i;
+    } else if (intentName === 'how-long-lived') {
+      // Match "how long did X live"
+      pattern = /how long did (.+?)(?:\?|$)/i;
+    }
+    
+    const m = question.match(pattern);
     if (m) {
       let token = m[1].trim();
-      // Remove trailing stop words and "?"
+      // Remove trailing "?"
       token = token.replace(/[?]+$/, '').trim();
       // Remove trailing stop words
       const words = token.split(/\s+/);
@@ -110,19 +124,6 @@ function extractToken(question, intentName) {
         words.pop();
       }
       token = words.join(' ').trim();
-      // Remove leading "the "
-      if (token.toLowerCase().startsWith('the ')) {
-        token = token.slice(4);
-      }
-      return token.trim();
-    }
-  } else if (intentName === 'who-buried') {
-    // Match "who buried/killed/deleted/removed X"
-    const m = question.match(/who (?:buried|killed|deleted|removed) (.+?)(?:\?|$)/i);
-    if (m) {
-      let token = m[1].trim();
-      // Remove trailing "?"
-      token = token.replace(/[?]+$/, '').trim();
       // Remove leading "the "
       if (token.toLowerCase().startsWith('the ')) {
         token = token.slice(4);
@@ -309,6 +310,11 @@ export function createKeeper(model) {
       return { text: `${top[0]} has changed ${fragment} in ${top[1]} commit${top[1] === 1 ? '' : 's'}.`, done: true };
     },
 
+    'how-long-lived': (token) => {
+      // Route to when-did-die handler which already includes lifespan facts
+      return intentHandlers['when-did-die'](token);
+    },
+
     'oldest-commit': () => {
       if (tombstones.length === 0) {
         return { text: EMPTY_YARD_ANSWER, done: true };
@@ -432,7 +438,7 @@ export function createKeeper(model) {
       if (match) {
         // Extract token/fragment depending on intent
         let token = null;
-        if (intentName === 'when-did-die' || intentName === 'who-buried') {
+        if (intentName === 'when-did-die' || intentName === 'who-buried' || intentName === 'how-long-lived') {
           token = extractToken(trimmed, intentName);
         } else if (intentName === 'who-changed-most') {
           token = extractToken(trimmed, intentName);

@@ -655,3 +655,157 @@ test('Keeper: fixture end-to-end acceptance test', async () => {
     }
   }
 });
+
+// === Task: Natural phrasing fixes for keeper-qa spec ===
+
+test('Keeper: when-was-buried natural phrasing', () => {
+  const model = makeMiniModel([], [
+    {
+      path: 'src/login.py',
+      born_commit: 'abc123',
+      born_date: '2024-01-01T00:00:00Z',
+      died_commit: 'b3961997eaf8f01da54210921aab04ddae03f09f',
+      died_date: '2024-01-12T00:00:00Z',
+      died_by: 'Bob Tomb',
+      lifespan_days: 11,
+    },
+    {
+      path: 'phoenix.py',
+      born_commit: 'def456',
+      born_date: '2024-01-15T00:00:00Z',
+      died_commit: 'af2de15c6e4d9ec8884f138022df677987a02455',
+      died_date: '2024-01-16T00:00:00Z',
+      died_by: 'Bob Tomb',
+      lifespan_days: 1,
+    },
+  ]);
+  const keeper = createKeeper(model);
+
+  // Probe 1: "When was login.py buried?"
+  const ans1 = keeper.answer('When was login.py buried?');
+  assert(ans1.includes('2024-01-12'), `should mention death date 2024-01-12, got: ${ans1}`);
+  assert(ans1.includes('Bob Tomb'), `should mention burier Bob Tomb, got: ${ans1}`);
+  assert(ans1.includes('11 days'), `should mention lifespan 11 days, got: ${ans1}`);
+  assert(ans1.includes('b396199'), `should mention commit hash b396199, got: ${ans1}`);
+
+  // Probe 5: "When was phoenix.py buried?"
+  const ans5 = keeper.answer('When was phoenix.py buried?');
+  assert(ans5.includes('2024-01-16'), `should mention death date 2024-01-16, got: ${ans5}`);
+  assert(ans5.includes('Bob Tomb'), `should mention burier Bob Tomb, got: ${ans5}`);
+  assert(ans5.includes('1 day'), `should mention lifespan 1 day, got: ${ans5}`);
+  assert(ans5.includes('af2de15'), `should mention commit hash af2de15, got: ${ans5}`);
+});
+
+test('Keeper: when-did-get-deleted passive phrasing', () => {
+  const model = makeMiniModel([], [
+    {
+      path: 'src/login.py',
+      born_commit: 'abc123',
+      born_date: '2024-01-01T00:00:00Z',
+      died_commit: 'b3961997eaf8f01da54210921aab04ddae03f09f',
+      died_date: '2024-01-12T00:00:00Z',
+      died_by: 'Bob Tomb',
+      lifespan_days: 11,
+    },
+  ]);
+  const keeper = createKeeper(model);
+
+  // Probe 2: "When did login.py get deleted?"
+  const ans = keeper.answer('When did login.py get deleted?');
+  assert(ans.includes('2024-01-12'), `should mention death date 2024-01-12, got: ${ans}`);
+  assert(ans.includes('Bob Tomb'), `should mention burier Bob Tomb, got: ${ans}`);
+  assert(ans.includes('11 days'), `should mention lifespan 11 days, got: ${ans}`);
+  assert(ans.includes('b396199'), `should mention commit hash b396199, got: ${ans}`);
+});
+
+test('Keeper: who-buried-with-trailing-file-word', () => {
+  const model = makeMiniModel([], [
+    {
+      path: 'src/login.py',
+      born_commit: 'abc123',
+      born_date: '2024-01-01T00:00:00Z',
+      died_commit: 'b3961997eaf8f01da54210921aab04ddae03f09f',
+      died_date: '2024-01-12T00:00:00Z',
+      died_by: 'Bob Tomb',
+      lifespan_days: 11,
+    },
+  ]);
+  const keeper = createKeeper(model);
+
+  // Probe 3: "Who buried the login.py file?"
+  const ans = keeper.answer('Who buried the login.py file?');
+  assert(ans.includes('Bob Tomb'), `should mention burier Bob Tomb, got: ${ans}`);
+  assert(ans.includes('2024-01-12'), `should mention death date 2024-01-12, got: ${ans}`);
+  assert(ans.includes('b396199'), `should mention commit hash b396199, got: ${ans}`);
+  // Should NOT return not-a-ghost answer
+  assert(!ans.includes('still walks among the living'), `should not return not-a-ghost answer, got: ${ans}`);
+  assert(!ans.includes('died before my memory begins'), `should not return not-a-ghost answer, got: ${ans}`);
+});
+
+test('Keeper: how-long-did-live phrasing', () => {
+  const model = makeMiniModel([], [
+    {
+      path: 'src/login.py',
+      born_commit: 'abc123',
+      born_date: '2024-01-01T00:00:00Z',
+      died_commit: 'b3961997eaf8f01da54210921aab04ddae03f09f',
+      died_date: '2024-01-12T00:00:00Z',
+      died_by: 'Bob Tomb',
+      lifespan_days: 11,
+    },
+  ]);
+  const keeper = createKeeper(model);
+
+  // Probe 4: "How long did login.py live?"
+  const ans = keeper.answer('How long did login.py live?');
+  assert(ans.includes('2024-01-12'), `should mention death date 2024-01-12, got: ${ans}`);
+  assert(ans.includes('Bob Tomb'), `should mention burier Bob Tomb, got: ${ans}`);
+  assert(ans.includes('11 days'), `should mention lifespan 11 days, got: ${ans}`);
+  assert(ans.includes('b396199'), `should mention commit hash b396199, got: ${ans}`);
+  assert(ans.includes('2024-01-01'), `should mention birth date 2024-01-01, got: ${ans}`);
+});
+
+test('Keeper: when-did-pass-away synonym', () => {
+  const model = makeMiniModel([], [
+    {
+      path: 'src/login.py',
+      born_commit: 'abc123',
+      born_date: '2024-01-01T00:00:00Z',
+      died_commit: 'b3961997eaf8f01da54210921aab04ddae03f09f',
+      died_date: '2024-01-12T00:00:00Z',
+      died_by: 'Bob Tomb',
+      lifespan_days: 11,
+    },
+  ]);
+  const keeper = createKeeper(model);
+
+  // Probe 6: "When did login.py pass away?"
+  const ans = keeper.answer('When did login.py pass away?');
+  assert(ans.includes('2024-01-12'), `should mention death date 2024-01-12, got: ${ans}`);
+  assert(ans.includes('Bob Tomb'), `should mention burier Bob Tomb, got: ${ans}`);
+  assert(ans.includes('11 days'), `should mention lifespan 11 days, got: ${ans}`);
+  assert(ans.includes('b396199'), `should mention commit hash b396199, got: ${ans}`);
+});
+
+// Test that existing behaviors remain unchanged
+test('Keeper: existing behaviors unchanged with fixture data', async () => {
+  const fs = await import('node:fs');
+  const fixtureData = JSON.parse(fs.readFileSync('./web/data/fixture-graveyard.json', 'utf8'));
+  const keeper = createKeeper(fixtureData);
+
+  // Test existing questions that must keep their current answers
+  const tests = [
+    { q: 'When did login.py die?', check: (ans) => ans.includes('2024-01-12') && ans.includes('Bob Tomb') && ans.includes('11 days') && ans.includes('b396199') },
+    { q: 'Who buried login.py?', check: (ans) => ans.includes('Bob Tomb') && ans.includes('2024-01-12') && ans.includes('b396199') },
+    { q: 'Who changed src/main.py most?', check: (ans) => ans.includes('Ada Grave') && ans.includes('2') },
+    { q: 'How many ghosts are there?', check: (ans) => ans.includes('4') },
+    { q: 'What is the oldest commit?', check: (ans) => ans.includes('2024-01-01') && ans.includes('init: raise the first stones') },
+    { q: 'When did src/feature.py die?', check: (ans) => ans.includes('still walks among the living') || ans.includes('died before my memory begins') },
+    { q: 'asdfjkl;', check: (ans) => ans.includes('I do not know that') && ans.includes('Try one of these') },
+  ];
+
+  for (const test of tests) {
+    const ans = keeper.answer(test.q);
+    assert(test.check(ans), `Question "${test.q}" failed check, answer: ${ans.substring(0, 100)}...`);
+  }
+});
