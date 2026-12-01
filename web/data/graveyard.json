@@ -1,8 +1,8 @@
 {
   "meta": {
     "repo": "/home/talyn/kiroween/git-graveyard",
-    "commit_count": 13,
-    "repo_commit_total": 13,
+    "commit_count": 32,
+    "repo_commit_total": 32,
     "truncated": false,
     "empty": false,
     "branches": [
@@ -12,7 +12,7 @@
       "Talyn Tao"
     ],
     "ghost_count": 0,
-    "generated_at": "2026-11-29T03:25:21.303Z"
+    "generated_at": "2026-12-01T00:48:42.369Z"
   },
   "tombstones": [
     {
@@ -80,7 +80,7 @@
       "deletions": 0,
       "lane": 0,
       "x": -3,
-      "y": 1298
+      "y": 3388
     },
     {
       "hash": "b1dccd21db3af9508fbce989c6a79c9c94144a7a",
@@ -125,7 +125,7 @@
       "deletions": 94,
       "lane": 0,
       "x": 4,
-      "y": 1231
+      "y": 3321
     },
     {
       "hash": "1f224973e8d7d3d94e148270ea0c24dff863c7c9",
@@ -152,7 +152,7 @@
       "deletions": 0,
       "lane": 0,
       "x": -3,
-      "y": 1116
+      "y": 3206
     },
     {
       "hash": "0d9b710adc5ef5544ea84f2210ea09d5209a6317",
@@ -185,7 +185,7 @@
       "deletions": 0,
       "lane": 0,
       "x": -13,
-      "y": 971
+      "y": 3061
     },
     {
       "hash": "83b79c65a598585472d0a5a15d7e10278e70380f",
@@ -218,7 +218,7 @@
       "deletions": 0,
       "lane": 0,
       "x": -6,
-      "y": 890
+      "y": 2980
     },
     {
       "hash": "ed214323b508cfc178d78f5f4f1afecfcd88a926",
@@ -257,7 +257,7 @@
       "deletions": 6,
       "lane": 0,
       "x": 7,
-      "y": 790
+      "y": 2880
     },
     {
       "hash": "1600d2bf46fdb9af4078765caa201894a28f901f",
@@ -290,7 +290,7 @@
       "deletions": 1,
       "lane": 0,
       "x": -10,
-      "y": 679
+      "y": 2769
     },
     {
       "hash": "532da9fa7a64dd380550db99f1a08841cc228cb5",
@@ -323,7 +323,7 @@
       "deletions": 0,
       "lane": 0,
       "x": 0,
-      "y": 572
+      "y": 2662
     },
     {
       "hash": "b07e95c762df46a63d4fd5a2b4a8ed8d20ec7c39",
@@ -350,7 +350,7 @@
       "deletions": 3,
       "lane": 0,
       "x": -13,
-      "y": 421
+      "y": 2511
     },
     {
       "hash": "1312a94dc1c354b1b1823037eb126c1711f2ddb7",
@@ -389,7 +389,7 @@
       "deletions": 5,
       "lane": 0,
       "x": 17,
-      "y": 314
+      "y": 2404
     },
     {
       "hash": "d533c971609ff9f9cccc24a8d49fa0f268b52a32",
@@ -422,7 +422,7 @@
       "deletions": 0,
       "lane": 0,
       "x": -14,
-      "y": 242
+      "y": 2332
     },
     {
       "hash": "a2888563eac588f100cae6f6a74b9ebce479444b",
@@ -449,7 +449,7 @@
       "deletions": 0,
       "lane": 0,
       "x": 2,
-      "y": 125
+      "y": 2215
     },
     {
       "hash": "715ece53cc85d463a6493f4f397b44e71fadec72",
@@ -488,14 +488,755 @@
       "deletions": 0,
       "lane": 0,
       "x": -4,
-      "y": 12
+      "y": 2102
+    },
+    {
+      "hash": "85d300012a0f034e16f95a2a43edd2a279cee0eb",
+      "short": "85d3000",
+      "parents": [
+        "715ece53cc85d463a6493f4f397b44e71fadec72"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T11:25:21+08:00",
+      "message": "chore: regenerate shipped example data at 715ece5",
+      "files_changed": 2,
+      "files": [
+        {
+          "path": "examples/README.md",
+          "status": "M",
+          "insertions": 2,
+          "deletions": 2
+        },
+        {
+          "path": "web/data/graveyard.json",
+          "status": "M",
+          "insertions": 56,
+          "deletions": 17
+        }
+      ],
+      "insertions": 58,
+      "deletions": 19,
+      "lane": 0,
+      "x": 16,
+      "y": 1959
+    },
+    {
+      "hash": "e20f51700ce2b6ace9ae20d83fcc7a3fbd1b6790",
+      "short": "e20f517",
+      "parents": [
+        "85d300012a0f034e16f95a2a43edd2a279cee0eb"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T11:30:31+08:00",
+      "message": "fix(pipeline): merge re-listed branch deletion must not duplicate a ghost",
+      "files_changed": 3,
+      "files": [
+        {
+          "path": ".kiro/specs/git-data-pipeline/requirements.md",
+          "status": "M",
+          "insertions": 7,
+          "deletions": 0
+        },
+        {
+          "path": "tools/pipeline/model.mjs",
+          "status": "M",
+          "insertions": 7,
+          "deletions": 0
+        },
+        {
+          "path": "tools/pipeline/model.test.mjs",
+          "status": "M",
+          "insertions": 33,
+          "deletions": 1
+        }
+      ],
+      "insertions": 47,
+      "deletions": 1,
+      "lane": 0,
+      "x": -15,
+      "y": 1861
+    },
+    {
+      "hash": "f0279eebeb5b085bc47735f543c71646823fe9e1",
+      "short": "f0279ee",
+      "parents": [
+        "e20f51700ce2b6ace9ae20d83fcc7a3fbd1b6790"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-29T11:30:31+08:00",
+      "message": "docs: correct example provenance HEAD (715ece5)",
+      "files_changed": 1,
+      "files": [
+        {
+          "path": "examples/README.md",
+          "status": "M",
+          "insertions": 1,
+          "deletions": 1
+        }
+      ],
+      "insertions": 1,
+      "deletions": 1,
+      "lane": 0,
+      "x": 4,
+      "y": 1741
+    },
+    {
+      "hash": "ad890d528def25ad3b3b0a1475c117ec2b613360",
+      "short": "ad890d5",
+      "parents": [
+        "f0279eebeb5b085bc47735f543c71646823fe9e1"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-30T08:56:29+08:00",
+      "message": "spec: keeper-qa requirements/design/tasks (spec #2)",
+      "files_changed": 3,
+      "files": [
+        {
+          "path": ".kiro/specs/keeper-qa/design.md",
+          "status": "A",
+          "insertions": 113,
+          "deletions": 0
+        },
+        {
+          "path": ".kiro/specs/keeper-qa/requirements.md",
+          "status": "A",
+          "insertions": 194,
+          "deletions": 0
+        },
+        {
+          "path": ".kiro/specs/keeper-qa/tasks.md",
+          "status": "A",
+          "insertions": 46,
+          "deletions": 0
+        }
+      ],
+      "insertions": 353,
+      "deletions": 0,
+      "lane": 0,
+      "x": 7,
+      "y": 1663
+    },
+    {
+      "hash": "b54f25746a783ae8aec1e07763c8348893727167",
+      "short": "b54f257",
+      "parents": [
+        "ad890d528def25ad3b3b0a1475c117ec2b613360"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-30T09:00:37+08:00",
+      "message": "feat(keeper): module scaffold, router skeleton, fallback + empty-yard (keeper task 1)",
+      "files_changed": 3,
+      "files": [
+        {
+          "path": "package.json",
+          "status": "A",
+          "insertions": 5,
+          "deletions": 0
+        },
+        {
+          "path": "web/src/keeper.js",
+          "status": "A",
+          "insertions": 410,
+          "deletions": 0
+        },
+        {
+          "path": "web/src/keeper.test.mjs",
+          "status": "A",
+          "insertions": 131,
+          "deletions": 0
+        }
+      ],
+      "insertions": 546,
+      "deletions": 0,
+      "lane": 0,
+      "x": -1,
+      "y": 1521
+    },
+    {
+      "hash": "3997e07a9d1a70590be633db5eecf888fd683f99",
+      "short": "3997e07",
+      "parents": [
+        "b54f25746a783ae8aec1e07763c8348893727167"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-30T09:05:11+08:00",
+      "message": "feat(keeper): entity resolution + death/burial intents (keeper task 2)",
+      "files_changed": 2,
+      "files": [
+        {
+          "path": "web/src/keeper.js",
+          "status": "M",
+          "insertions": 61,
+          "deletions": 14
+        },
+        {
+          "path": "web/src/keeper.test.mjs",
+          "status": "M",
+          "insertions": 246,
+          "deletions": 1
+        }
+      ],
+      "insertions": 307,
+      "deletions": 15,
+      "lane": 0,
+      "x": -1,
+      "y": 1409
+    },
+    {
+      "hash": "6852a54c352cad4f6cdcaa1b688b0d6ea99e98cc",
+      "short": "6852a54",
+      "parents": [
+        "3997e07a9d1a70590be633db5eecf888fd683f99"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-30T09:08:10+08:00",
+      "message": "feat(keeper): activity intents — changed-most + most-active author (keeper task 3)",
+      "files_changed": 2,
+      "files": [
+        {
+          "path": "web/src/keeper.js",
+          "status": "M",
+          "insertions": 1,
+          "deletions": 1
+        },
+        {
+          "path": "web/src/keeper.test.mjs",
+          "status": "M",
+          "insertions": 158,
+          "deletions": 0
+        }
+      ],
+      "insertions": 159,
+      "deletions": 1,
+      "lane": 0,
+      "x": 11,
+      "y": 1314
+    },
+    {
+      "hash": "aba2f33723afc7641f795e4d527ef5f05ca6c279",
+      "short": "aba2f33",
+      "parents": [
+        "6852a54c352cad4f6cdcaa1b688b0d6ea99e98cc"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-30T09:12:02+08:00",
+      "message": "feat(keeper): superlatives, counts + fixture acceptance suite (keeper task 4)",
+      "files_changed": 2,
+      "files": [
+        {
+          "path": "web/src/keeper.js",
+          "status": "M",
+          "insertions": 10,
+          "deletions": 6
+        },
+        {
+          "path": "web/src/keeper.test.mjs",
+          "status": "M",
+          "insertions": 123,
+          "deletions": 0
+        }
+      ],
+      "insertions": 133,
+      "deletions": 6,
+      "lane": 0,
+      "x": 1,
+      "y": 1216
+    },
+    {
+      "hash": "cd0e2dc51d7e8cf2f43d4b7f370ae730b22c6886",
+      "short": "cd0e2dc",
+      "parents": [
+        "aba2f33723afc7641f795e4d527ef5f05ca6c279"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-30T09:12:07+08:00",
+      "message": "spec: graveyard-renderer requirements/design/tasks (spec #3)",
+      "files_changed": 3,
+      "files": [
+        {
+          "path": ".kiro/specs/graveyard-renderer/design.md",
+          "status": "A",
+          "insertions": 122,
+          "deletions": 0
+        },
+        {
+          "path": ".kiro/specs/graveyard-renderer/requirements.md",
+          "status": "A",
+          "insertions": 252,
+          "deletions": 0
+        },
+        {
+          "path": ".kiro/specs/graveyard-renderer/tasks.md",
+          "status": "A",
+          "insertions": 70,
+          "deletions": 0
+        }
+      ],
+      "insertions": 444,
+      "deletions": 0,
+      "lane": 0,
+      "x": 10,
+      "y": 1095
+    },
+    {
+      "hash": "500e11a8a0ba6e938751552cceab06e65115963d",
+      "short": "500e11a",
+      "parents": [
+        "cd0e2dc51d7e8cf2f43d4b7f370ae730b22c6886"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-30T09:18:29+08:00",
+      "message": "feat(web): app shell, camera, ground painter, fixture dataset (renderer task 1)",
+      "files_changed": 7,
+      "files": [
+        {
+          "path": "web/data/fixture-graveyard.json",
+          "status": "A",
+          "insertions": 444,
+          "deletions": 0
+        },
+        {
+          "path": "web/index.html",
+          "status": "A",
+          "insertions": 63,
+          "deletions": 0
+        },
+        {
+          "path": "web/src/main.js",
+          "status": "A",
+          "insertions": 730,
+          "deletions": 0
+        },
+        {
+          "path": "web/src/render.js",
+          "status": "A",
+          "insertions": 133,
+          "deletions": 0
+        },
+        {
+          "path": "web/src/walk.js",
+          "status": "A",
+          "insertions": 123,
+          "deletions": 0
+        },
+        {
+          "path": "web/src/walk.test.mjs",
+          "status": "A",
+          "insertions": 167,
+          "deletions": 0
+        },
+        {
+          "path": "web/styles.css",
+          "status": "A",
+          "insertions": 235,
+          "deletions": 0
+        }
+      ],
+      "insertions": 1895,
+      "deletions": 0,
+      "lane": 0,
+      "x": 15,
+      "y": 988
+    },
+    {
+      "hash": "e5ef2428dcdea7309f3afccac6e5ead273d12c36",
+      "short": "e5ef242",
+      "parents": [
+        "500e11a8a0ba6e938751552cceab06e65115963d"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-30T09:25:23+08:00",
+      "message": "feat(web): parametric tombstones, metric-bound styles + aging (renderer task 2)",
+      "files_changed": 2,
+      "files": [
+        {
+          "path": "web/src/render.js",
+          "status": "M",
+          "insertions": 526,
+          "deletions": 2
+        },
+        {
+          "path": "web/src/render.test.mjs",
+          "status": "A",
+          "insertions": 347,
+          "deletions": 0
+        }
+      ],
+      "insertions": 873,
+      "deletions": 2,
+      "lane": 0,
+      "x": 15,
+      "y": 889
+    },
+    {
+      "hash": "b2239f4e9d9c9af00076d003e45af35d8756cc77",
+      "short": "b2239f4",
+      "parents": [
+        "e5ef2428dcdea7309f3afccac6e5ead273d12c36"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-30T09:30:06+08:00",
+      "message": "feat(web): winding branch paths + tip labels (renderer task 3)",
+      "files_changed": 2,
+      "files": [
+        {
+          "path": "web/src/render.js",
+          "status": "M",
+          "insertions": 149,
+          "deletions": 1
+        },
+        {
+          "path": "web/src/render.test.mjs",
+          "status": "M",
+          "insertions": 108,
+          "deletions": 1
+        }
+      ],
+      "insertions": 257,
+      "deletions": 2,
+      "lane": 0,
+      "x": 1,
+      "y": 760
+    },
+    {
+      "hash": "1a6c3e68ecf72a8993efdd1e76a674f4d10f4651",
+      "short": "1a6c3e6",
+      "parents": [
+        "b2239f4e9d9c9af00076d003e45af35d8756cc77"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-30T09:33:59+08:00",
+      "message": "feat(web): bedsheet ghosts with sine drift + size binding (renderer task 4)",
+      "files_changed": 2,
+      "files": [
+        {
+          "path": "web/src/render.js",
+          "status": "M",
+          "insertions": 145,
+          "deletions": 0
+        },
+        {
+          "path": "web/src/render.test.mjs",
+          "status": "M",
+          "insertions": 222,
+          "deletions": 0
+        }
+      ],
+      "insertions": 367,
+      "deletions": 0,
+      "lane": 0,
+      "x": 12,
+      "y": 639
+    },
+    {
+      "hash": "2f3a96075dcc73397821bc250e76effa8d6fc0e8",
+      "short": "2f3a960",
+      "parents": [
+        "1a6c3e68ecf72a8993efdd1e76a674f4d10f4651"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-30T09:47:18+08:00",
+      "message": "feat(web): lantern light pools, drifting mist, value layering (renderer task 5)",
+      "files_changed": 3,
+      "files": [
+        {
+          "path": "web/src/main.js",
+          "status": "M",
+          "insertions": 37,
+          "deletions": 17
+        },
+        {
+          "path": "web/src/render.js",
+          "status": "M",
+          "insertions": 489,
+          "deletions": 222
+        },
+        {
+          "path": "web/src/render.test.mjs",
+          "status": "M",
+          "insertions": 109,
+          "deletions": 0
+        }
+      ],
+      "insertions": 635,
+      "deletions": 239,
+      "lane": 0,
+      "x": 10,
+      "y": 550
+    },
+    {
+      "hash": "093d6568ad3362cef92586f8accb351ef8608544",
+      "short": "093d656",
+      "parents": [
+        "2f3a96075dcc73397821bc250e76effa8d6fc0e8"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-30T09:55:38+08:00",
+      "message": "feat(web): detail cards, epitaph templates, candle color-return (renderer task 6)",
+      "files_changed": 4,
+      "files": [
+        {
+          "path": "web/src/detail.js",
+          "status": "A",
+          "insertions": 176,
+          "deletions": 0
+        },
+        {
+          "path": "web/src/detail.test.mjs",
+          "status": "A",
+          "insertions": 338,
+          "deletions": 0
+        },
+        {
+          "path": "web/src/main.js",
+          "status": "M",
+          "insertions": 17,
+          "deletions": 68
+        },
+        {
+          "path": "web/src/render.js",
+          "status": "M",
+          "insertions": 20,
+          "deletions": 4
+        }
+      ],
+      "insertions": 551,
+      "deletions": 72,
+      "lane": 0,
+      "x": 16,
+      "y": 458
+    },
+    {
+      "hash": "a4605ba4186769060bf9051827953af473aa0d32",
+      "short": "a4605ba",
+      "parents": [
+        "093d6568ad3362cef92586f8accb351ef8608544"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-30T11:29:37+08:00",
+      "message": "feat(web): history replay with rise animation, lantern follow, caption (renderer task 7)",
+      "files_changed": 5,
+      "files": [
+        {
+          "path": "web/index.html",
+          "status": "M",
+          "insertions": 3,
+          "deletions": 0
+        },
+        {
+          "path": "web/src/main.js",
+          "status": "M",
+          "insertions": 64,
+          "deletions": 22
+        },
+        {
+          "path": "web/src/render.js",
+          "status": "M",
+          "insertions": 145,
+          "deletions": 21
+        },
+        {
+          "path": "web/src/render.test.mjs",
+          "status": "M",
+          "insertions": 130,
+          "deletions": 0
+        },
+        {
+          "path": "web/styles.css",
+          "status": "M",
+          "insertions": 17,
+          "deletions": 0
+        }
+      ],
+      "insertions": 359,
+      "deletions": 43,
+      "lane": 0,
+      "x": -7,
+      "y": 323
+    },
+    {
+      "hash": "4ba986c700f1a9bb8e172c9dea5e12ddaf6cac95",
+      "short": "4ba986c",
+      "parents": [
+        "a4605ba4186769060bf9051827953af473aa0d32"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-11-30T11:29:37+08:00",
+      "message": "docs(specs): integration-polish spec, requirements/design/tasks (spec 4)",
+      "files_changed": 3,
+      "files": [
+        {
+          "path": ".kiro/specs/integration-polish/design.md",
+          "status": "A",
+          "insertions": 75,
+          "deletions": 0
+        },
+        {
+          "path": ".kiro/specs/integration-polish/requirements.md",
+          "status": "A",
+          "insertions": 159,
+          "deletions": 0
+        },
+        {
+          "path": ".kiro/specs/integration-polish/tasks.md",
+          "status": "A",
+          "insertions": 51,
+          "deletions": 0
+        }
+      ],
+      "insertions": 285,
+      "deletions": 0,
+      "lane": 0,
+      "x": 0,
+      "y": 231
+    },
+    {
+      "hash": "c5d9de9ebaf6bb79ca768e6a844f39d9685bfa89",
+      "short": "c5d9de9",
+      "parents": [
+        "4ba986c700f1a9bb8e172c9dea5e12ddaf6cac95"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-12-01T08:29:54+08:00",
+      "message": "feat(renderer): task 8 minimap — lane-tint dots, lantern at model position, branch section labels, click-to-center clamped",
+      "files_changed": 3,
+      "files": [
+        {
+          "path": "web/src/main.js",
+          "status": "M",
+          "insertions": 106,
+          "deletions": 34
+        },
+        {
+          "path": "web/src/render.js",
+          "status": "M",
+          "insertions": 46,
+          "deletions": 0
+        },
+        {
+          "path": "web/src/render.test.mjs",
+          "status": "M",
+          "insertions": 115,
+          "deletions": 0
+        }
+      ],
+      "insertions": 267,
+      "deletions": 34,
+      "lane": 0,
+      "x": 15,
+      "y": 108
+    },
+    {
+      "hash": "7813ce0e369aa6d1867c797bf9eb16265ec8a0aa",
+      "short": "7813ce0",
+      "parents": [
+        "c5d9de9ebaf6bb79ca768e6a844f39d9685bfa89"
+      ],
+      "parent_count": 1,
+      "is_merge": false,
+      "author": "Talyn Tao",
+      "email": "talyntao@users.noreply.github.com",
+      "date": "2026-12-01T08:44:51+08:00",
+      "message": "feat(renderer): task 9 keeper suggestion chips, legend verified, headless smoke test, README run section",
+      "files_changed": 5,
+      "files": [
+        {
+          "path": "README.md",
+          "status": "M",
+          "insertions": 23,
+          "deletions": 1
+        },
+        {
+          "path": "web/src/main.js",
+          "status": "M",
+          "insertions": 163,
+          "deletions": 12
+        },
+        {
+          "path": "web/src/render.js",
+          "status": "M",
+          "insertions": 17,
+          "deletions": 7
+        },
+        {
+          "path": "web/src/smoke.test.mjs",
+          "status": "A",
+          "insertions": 265,
+          "deletions": 0
+        },
+        {
+          "path": "web/styles.css",
+          "status": "M",
+          "insertions": 27,
+          "deletions": 0
+        }
+      ],
+      "insertions": 495,
+      "deletions": 20,
+      "lane": 0,
+      "x": 11,
+      "y": -12
     }
   ],
   "paths": [
     {
       "name": "main",
-      "tip": "715ece53cc85d463a6493f4f397b44e71fadec72",
-      "tip_short": "715ece5",
+      "tip": "7813ce0e369aa6d1867c797bf9eb16265ec8a0aa",
+      "tip_short": "7813ce0",
       "lane": 0,
       "is_head": true
     }
