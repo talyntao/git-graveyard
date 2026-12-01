@@ -959,6 +959,9 @@ export function paintScene(ctx, model, view) {
     }
   }
   
+  // Pre-compute tombstones array for reuse
+  const tombstones = model.tombstones || [];
+  
   // Draw branch paths BEFORE tombstones (paths run under the stones)
   // During replay, only draw paths when both endpoints are visible
   const pathEdges = buildPathEdges(model);
@@ -967,17 +970,25 @@ export function paintScene(ctx, model, view) {
   
   for (const edge of pathEdges) {
     // Find the topo indices of from and to stones
-    const fromIndex = model.tombstones.findIndex(t => t.hash === edge.from.hash);
-    const toIndex = model.tombstones.findIndex(t => t.hash === edge.to.hash);
+    const fromIndex = tombstones.findIndex(t => t.hash === edge.from.hash);
+    const toIndex = tombstones.findIndex(t => t.hash === edge.to.hash);
     
     // During replay, only draw path if both endpoints are visible
     if (isReplaying && (!visibleStonesSet.has(fromIndex) || !visibleStonesSet.has(toIndex))) {
       continue;
     }
     
-    // Convert to screen coordinates
-    const fromScreen = { x: edge.from.x - camX, y: edge.from.y - camY };
-    const toScreen = { x: edge.to.x - camX, y: edge.to.y - camY };
+    // Convert to screen coordinates, preserving hash for curve offset
+    const fromScreen = { 
+      x: edge.from.x - camX, 
+      y: edge.from.y - camY,
+      hash: edge.from.hash 
+    };
+    const toScreen = { 
+      x: edge.to.x - camX, 
+      y: edge.to.y - camY,
+      hash: edge.to.hash 
+    };
     
     // Only draw if either endpoint is within viewport (with padding)
     if ((fromScreen.x >= -50 && fromScreen.x <= width + 50 &&
@@ -996,8 +1007,7 @@ export function paintScene(ctx, model, view) {
     drawBranchLabels(ctx, model, { camX, camY }, null, tombstones);
   }
   
-  // Draw tombstones AFTER the ground and paths
-  const tombstones = model.tombstones || [];
+  // Draw tombstones AFTER the ground and paths (tombstones declared above)
   
   for (let i = 0; i < tombstones.length; i++) {
     const stone = tombstones[i];

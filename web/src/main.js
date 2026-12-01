@@ -91,6 +91,22 @@ function initDOM() {
   datasetFixtureButton = document.getElementById('dataset-fixture');
 }
 
+// Ask keeper
+function askKeeper() {
+  if (!state.keeper || !keeperInput) return;
+  
+  const question = keeperInput.value.trim();
+  if (!question) return;
+  
+  const answer = state.keeper.answer(question);
+  if (keeperAnswerArea) {
+    keeperAnswerArea.textContent = answer;
+  }
+  
+  // Clear input
+  keeperInput.value = '';
+}
+
 // Resize canvas to viewport with devicePixelRatio
 function resizeCanvas() {
   const dpr = window.devicePixelRatio || 1;
@@ -140,6 +156,7 @@ async function loadInitialDataset() {
     state.keeper = createKeeper(state.model);
     
     updateUIForModel();
+    updateSuggestionChips(state);
     
     // Show empty message if no burials
     if (state.model.meta.empty) {
@@ -430,6 +447,7 @@ async function toggleDataset(dataset) {
   
   try {
     await loadInitialDataset();
+    updateSuggestionChips(state);
   } catch (err) {
     // Error already shown by loadInitialDataset
   }
@@ -733,6 +751,9 @@ async function init() {
     });
   }
   
+  // Setup suggestion chips
+  setupSuggestionChips(keeperInput, keeperAnswerArea, state, toggleDataset);
+  
   // Replay controls
   if (replayPlayButton) {
     replayPlayButton.addEventListener('click', toggleReplay);
@@ -793,21 +814,151 @@ async function init() {
   requestAnimationFrame(animate);
 }
 
-// Ask keeper
-function askKeeper() {
-  if (!state.keeper || !keeperInput) return;
-  
-  const question = keeperInput.value.trim();
-  if (!question) return;
-  
-  const answer = state.keeper.answer(question);
-  if (keeperAnswerArea) {
-    keeperAnswerArea.textContent = answer;
-  }
-  
-  // Clear input
-  keeperInput.value = '';
-}
-
 // Boot
 init();
+
+// Recording stub 2D context for smoke tests
+// Counts calls per method, no-ops for gradients and other non-critical operations
+export function createRecordingContext() {
+  const calls = [];
+  
+  return new Proxy({}, {
+    get: (target, prop) => {
+      calls.push({ method: prop, args: [] });
+      
+      // Return no-op functions for canvas operations
+      if (typeof prop === 'string') {
+        // Methods that return values
+        if (prop === 'createRadialGradient' || prop === 'createLinearGradient') {
+          return () => ({ addColorStop: () => {}, type: 'gradient' });
+        }
+        if (prop === 'createPattern') {
+          return () => ({ type: 'pattern' });
+        }
+        if (prop === 'measureText') {
+          return () => ({ width: 10, actualBoundingBoxAscent: 10, actualBoundingBoxDescent: 0, actualBoundingBoxLeft: 0, actualBoundingBoxRight: 0 });
+        }
+        
+        // Methods that return context for chaining
+        return () => target;
+      }
+      
+      return target[prop];
+    },
+    apply: (target, thisArg, args) => {
+      return target;
+    }
+  });
+}
+
+// Setup suggestion chips for keeper panel
+function setupSuggestionChips(input, answerArea, state, onDatasetToggle) {
+  // Clear any existing chips container
+  if (input) {
+    const chipsContainer = input.closest('.keeper-input-area')?.querySelector('.keeper-chips');
+    if (chipsContainer) {
+      chipsContainer.remove();
+    }
+  }
+  
+  if (!input || !state.model || !state.keeper) return;
+  
+  const chipsContainer = document.createElement('div');
+  chipsContainer.className = 'keeper-chips';
+  input.closest('.keeper-input-area')?.appendChild(chipsContainer);
+  
+  const model = state.model;
+  const tombstones = model.tombstones || [];
+  const ghosts = model.ghosts || [];
+  const keeper = state.keeper;
+  
+  const chips = [];
+  
+  // (a) A when-did-die question for the FIRST ghost when ghosts exist
+  if (ghosts.length > 0) {
+    const firstGhost = ghosts[0];
+    chips.push({
+      label: `When did ${firstGhost.path} die?`,
+      question: `when did ${firstGhost.path} die?`
+    });
+  }
+  
+  // (b) A who-changed-most question for the MOST-TOUCHED file
+  if (tombstones.length > 0 && tombstones[0].files && tombstones[0].files.length > 0) {
+    // Find the most touched file by counting author touches across all tombstones
+    const fileTouchCounts = new Map();
+    for (const ts of tombstones) {
+      if (ts.files) {
+        for (const f of ts.files) {
+          fileTouchCounts.set(f.path, (fileTouchCounts.get(f.path) || 0) + 1);
+        }
+      }
+    }
+    
+    // Find the most touched file
+    let mostTouchedPath = null;
+    let maxCount = 0;
+    for (const [path, count] of fileTouchCounts) {
+      if (count > maxCount) {
+        maxCount = count;
+        mostTouchedPath = path;
+      }
+    }
+    
+    if (mostTouchedPath) {
+      chips.push({
+        label: `Who changed ${mostTouchedPath} most?`,
+        question: `who changed ${mostTouchedPath} most?`
+      });
+    }
+  }
+  
+  // (c) "oldest commit" — only if the router can answer it (not empty yard)
+  if (tombstones.length > 0) {
+    const testAnswer = keeper.answer('what is the oldest commit?');
+    if (testAnswer !== 'This yard is empty — no burials yet, nothing to exhume.' &&
+        !testAnswer.includes('I do not know that')) {
+      chips.push({
+        label: 'Oldest commit',
+        question: 'what is the oldest commit?'
+      });
+    }
+  }
+  
+  // Add chips to container
+  for (const chip of chips) {
+    // Verify this chip's question can actually be answered by the keeper
+    const answer = keeper.answer(chip.question);
+    if (answer.includes('I do not know that') && !answer.includes('oldest commit')) {
+      // Skip chips that would show the fallback answer
+      continue;
+    }
+    
+    const chipEl = document.createElement('button');
+    chipEl.type = 'button';
+    chipEl.className = 'keeper-chip';
+    chipEl.textContent = chip.label;
+    chipEl.addEventListener('click', () => {
+      if (input) {
+        input.value = chip.question;
+        askKeeper();
+      }
+    });
+    chipsContainer.appendChild(chipEl);
+  }
+}
+
+// Update suggestion chips when model changes
+function updateSuggestionChips(state) {
+  const chipsContainer = document.querySelector('.keeper-chips');
+  if (chipsContainer) {
+    chipsContainer.remove();
+  }
+  
+  const input = document.getElementById('keeper-input');
+  const answerArea = document.getElementById('keeper-answer');
+  
+  if (input && state.model && state.keeper) {
+    setupSuggestionChips(input, answerArea, state);
+  }
+}

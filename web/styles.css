@@ -93,6 +93,33 @@ h2 {
   outline-offset: 1px;
 }
 
+/* Suggestion chips */
+.keeper-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.keeper-chip {
+  background-color: #3F4A3D; /* Grass mid */
+  border: 1px solid #685E4F; /* Gravel */
+  border-radius: 12px;
+  color: #F2E1C7;
+  font-size: 11px;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.keeper-chip:hover {
+  background-color: #4B5C4E;
+}
+
+.keeper-chip:active {
+  background-color: #3F4A3D;
+}
+
 #keeper-ask,
 #replay-play,
 #replay-restart,

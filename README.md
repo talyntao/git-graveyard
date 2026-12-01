@@ -34,10 +34,32 @@ node tools/pipeline/generate.mjs <repoPath> <outPath> [--max-commits N]
 
 **Determinism:** Same repo state yields identical `(hash, x, y)` triples and identical model, except `meta.generated_at`.
 
+## Run the app
+
+**Prerequisites:** Python 3 or any static file host.
+
+**Command:**
+
+```bash
+cd web
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000 in your browser. No build step, no install step.
+
+**Features:**
+- Walk through the graveyard — drag to pan, scroll to zoom
+- Click tombstones to view commit life story (epitaph, author, date, parents, diffstat)
+- Click ghosts to see deleted file details (birth/death dates, burier, lifespan)
+- Ask the Keeper questions about burials, branches, and authors (local rule-based, no network)
+- Toggle between shipped example dataset and fixture yard dataset
+- Replay history chronologically — stones rise from the ground, ghosts appear at their death
+- Minimap for quick navigation
+
 ## Run tests
 
 ```bash
-node --test tools/pipeline/*.test.mjs
+node --test tools/pipeline/*.test.mjs web/src/*.test.mjs
 ```
 
 **Fixture repo:** Create a test repo with branches, merges, and deletions:
