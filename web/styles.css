@@ -210,7 +210,7 @@ h2 {
 
 /* Legend - bottom left, above minimap */
 #legend {
-  bottom: 16px;
+  bottom: 232px; /* 16px (base) + 200px (minimap height) + 16px (gap) */
   left: 16px;
   width: 180px;
 }
